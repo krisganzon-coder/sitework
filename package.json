@@ -1,0 +1,19 @@
+{
+  "name": "sitework",
+  "version": "1.0.0",
+  "description": "Surveying and construction tools for the field.",
+  "main": "main.js",
+  "author": "Your name",
+  "license": "MIT",
+  "scripts": { "start": "electron .", "dist": "electron-builder --publish never" },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.0.0" },
+  "build": {
+    "appId": "com.example.sitework",
+    "productName": "Sitework",
+    "files": ["main.js", "index.html", "build/icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "target": "portable" },
+    "mac": { "target": "dmg", "category": "public.app-category.utilities" },
+    "linux": { "target": "AppImage", "category": "Utility" }
+  }
+}

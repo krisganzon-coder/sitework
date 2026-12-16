@@ -3,13 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Field Survey Toolkit</title>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0b6e6e">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Survey Toolkit">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Sitework</title>
 <style>
 :root{--bg:#eef1ec;--panel:#fbfcfa;--ink:#1c2a29;--mute:#5b6b69;--line:#cfd8d3;--acc:#0b6e6e;--accink:#fff;--warn:#a8481a;--ok:#2f7d3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111918;--panel:#182322;--ink:#dce7e3;--mute:#8fa3a0;--line:#2b3a38;--acc:#4fc3b8;--accink:#0a1413;--warn:#e8925c;--ok:#76c47f;color-scheme:dark}}
@@ -50,8 +44,8 @@ td:first-child,th:first-child{text-align:left}
 </head>
 <body>
 <main>
-<h1>Field Survey Toolkit</h1>
-<p class="sub">WGS84 coordinates, inverse problems, traverse adjustment and levelling. Runs offline in your browser.</p>
+<h1>Sitework</h1>
+<p class="sub">Surveying and construction tools for the field. Everything runs in your browser and stays on your device.</p>
 <nav role="tablist" id="tabs"></nav>
 
 <section id="t-coord">
@@ -259,6 +253,46 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <label>CSV text<textarea id='xcsv' rows='10'></textarea></label>
 <p class='note'>Everything includes the points list, a results summary from every tab and the main tables, each under its own title row. Use Collect from job on the Data tab first to fill the points list. If saving a file is not available, copy the text and paste it into a spreadsheet or a .csv file.</p>
 </section>
+<section id='t-qt'>
+<h2>Concrete</h2><div class='grid' id='g-cn'></div><div class='out' id='o-cn'></div>
+<h2>Rebar</h2><div class='grid' id='g-rb'></div><div class='out' id='o-rb'></div>
+<h2>Blockwork and mortar</h2><div class='grid' id='g-bw'></div><div class='out' id='o-bw'></div>
+<h2>Paint, tiles and flooring</h2><div class='grid' id='g-pt'></div><div class='out' id='o-pt'></div>
+<h2>Excavation and haulage</h2><div class='grid' id='g-ex'></div><div class='out' id='o-ex'></div>
+<p class='note'>These are estimates. Check quantities against the drawings and specification, and confirm mixes and structural details with the engineer.</p>
+</section>
+<section id='t-bq'>
+<h2>Cost estimate (bill of quantities)</h2>
+<div class='grid'><label>Currency symbol<input id='ecur' type='text' value='$'></label></div>
+<div class='tw'><table id='boqtab'></table></div>
+<div class='row'><button class='btn' id='boqadd'>Add item</button><button class='btn' id='boqdel'>Remove last item</button></div>
+<div class='grid' id='g-bq'></div><div class='out' id='o-boq'></div>
+<p class='note'>Contingency applies to the subtotal, overheads to subtotal plus contingency, profit to everything before it, and tax to the final amount. Enter your own rates.</p>
+</section>
+<section id='t-sc'>
+<h2>Programme and progress</h2>
+<div class='tw'><table id='schtab'></table></div>
+<div class='row'><button class='btn' id='scadd'>Add task</button><button class='btn' id='scdel'>Remove last task</button></div>
+<div class='out' id='o-sch'></div>
+<p class='note'>End date is start plus days minus one. Planned % is how much of each task should be done by today. Overall figures are weighted by task days.</p>
+</section>
+<section id='t-lg'>
+<h2>Daily site log</h2>
+<div class='tw'><table id='logtab'></table></div>
+<div class='row'><button class='btn' id='logadd'>Add entry</button><button class='btn' id='logdel'>Remove last entry</button></div>
+<div class='out' id='o-log'></div>
+<h2>Punch list and defects</h2>
+<div class='tw'><table id='pltab'></table></div>
+<div class='row'><button class='btn' id='pladd'>Add item</button><button class='btn' id='pldel'>Remove last item</button></div>
+<div class='out' id='o-pun'></div>
+<p class='note'>Set an item's status to Done, Closed or Complete to count it as finished.</p>
+</section>
+<section id='t-wt'>
+<h2>Stairs</h2><div class='grid' id='g-st'></div><div class='out' id='o-st'></div>
+<h2>Roof rafters</h2><div class='grid' id='g-rf'></div><div class='out' id='o-rf'></div>
+<h2>Pipe flow (Manning, full bore)</h2><div class='grid' id='g-pp'></div><div class='out' id='o-pp'></div>
+<p class='note'>Check stair dimensions, roof design and drainage capacity against your local building code and the engineer's design.</p>
+</section>
 </main>
 
 <script>
@@ -269,7 +303,7 @@ const dms=v=>{const s=v<0?"-":"";v=Math.abs(v);let d=Math.floor(v),m=Math.floor(
 const norm=a=>((a%360)+360)%360;
 
 /* Tabs */
-const tabs=[["t-coord","Coordinates"],["t-inv","Inverse"],["t-trav","Traverse"],["t-lev","Levelling"],["t-ts","Total station"],["t-res","Resection"],["t-cur","Curves"],["t-misc","Area & units"],["t-xf","Transform"],["t-vc","Vertical"],["t-ew","Earthwork"],["t-bk","Booking"],["t-job","Jobs"],["t-dt","Data"],["t-rp","Report"],["t-gps","GPS"],["t-ex","Export"]];
+const tabs=[["t-coord","Coordinates"],["t-inv","Inverse"],["t-trav","Traverse"],["t-lev","Levelling"],["t-ts","Total station"],["t-res","Resection"],["t-cur","Curves"],["t-misc","Area & units"],["t-xf","Transform"],["t-vc","Vertical"],["t-ew","Earthwork"],["t-bk","Booking"],["t-job","Jobs"],["t-dt","Data"],["t-rp","Report"],["t-gps","GPS"],["t-ex","Export"],["t-qt","Quantities"],["t-bq","Estimate"],["t-sc","Schedule"],["t-lg","Site log"],["t-wt","Site tools"]];
 tabs.forEach(([id,name],i)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("role","tab");b.onclick=()=>show(id);b.dataset.id=id;$("tabs").appendChild(b)});
 function show(id){tabs.forEach(([t])=>$(t).classList.toggle("on",t===id));[...$("tabs").children].forEach(b=>b.setAttribute("aria-selected",b.dataset.id===id));try{history.replaceState(null,"","#"+id.slice(2))}catch(e){}}
 show("t-"+(location.hash.slice(1)||"coord"));if(!$("t-"+(location.hash.slice(1)||"coord")))show("t-coord");
@@ -424,10 +458,10 @@ $('o-bk').innerHTML=line('Points',bk.length)+line('Instrument height used',f(hi)
 $('bkadd').onclick=()=>{bk.push(['','','','','',0,0]);drawBk()};$('bkdel').onclick=()=>{if(bk.length>1){bk.pop();drawBk()}};
 $('bkx').onclick=()=>{$('bkcsv').value=['ID,HCR_L,HCR_R,ZA_L,ZA_R,SD,HT,MeanDir,MeanZ,HD,dH'].concat([...$('bktab').tBodies[0].rows].map((tr,i)=>bk[i].concat([...tr.cells].slice(7).map(c=>c.textContent)).join(','))).join('\n')};
 $('bki').onclick=()=>{const L=$('bkcsv').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=7&&!/^id$/i.test(a[0]));if(L.length){bk=L.map(a=>a.slice(0,7));drawBk()}};
-const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs()};
+const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools()};
 const skip=new Set(['jn','jl','jt','bkcsv']),jobs=()=>{try{return JSON.parse(localStorage.getItem('fst-jobs')||'{}')}catch(e){return{}}},msg=t=>$('jm').textContent=t;
-const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs}};
-const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;all()};
+const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch}};
+const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;all()};
 function listJobs(){const n=Object.keys(jobs());$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
 $('jsave').onclick=()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{const j=jobs();j[n]=getState();localStorage.setItem('fst-jobs',JSON.stringify(j));listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving is not available here. Use the job text below.')}};
 $('jload').onclick=()=>{const n=$('jl').value,j=jobs()[n];if(j){setState(j);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')};
@@ -482,10 +516,10 @@ const gfix=()=>gres||(gp&&{E:gp.u.x,N:gp.u.y,Z:gp.coords.altitude??NaN});
 function gstart(){if(!navigator.geolocation){$('o-gps').innerHTML=line('GPS','Not available in this browser','warn');return}if(gw!==null)return;
 $('o-gps').innerHTML=line('GPS','Waiting for a fix');
 gw=navigator.geolocation.watchPosition(p=>{gp=p;gp.u=toUTM(p.coords.latitude,p.coords.longitude);gtrk.push([gp.u.x,gp.u.y]);if(gtrk.length>300)gtrk.shift();
-if(gavg){gavg.push([gp.u.x,gp.u.y,p.coords.altitude??NaN]);if(gavg.length>=10)gfin()}gui()},e=>{gw=null;const emb=window.top!==window.self;$('o-gps').innerHTML=line('GPS',e.code===1?'Permission denied. Allow Location for your browser in your phone settings, then reload this page.'+(emb?' This page is running inside another page, which can block location. Open it in its own browser tab or use the installed version.':''):(e.message||'No fix'),'warn')},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+if(gavg){gavg.push([gp.u.x,gp.u.y,p.coords.altitude??NaN]);if(gavg.length>=10)gfin()}gui()},e=>{gw=null;const emb=window.top!==window.self;$('o-gps').innerHTML=line('GPS',e.code===1?(emb?'Location is blocked because this page is embedded inside another page, so your phone and Chrome settings cannot fix it. Use the installed version served over HTTPS, or type a position below.':'Permission denied. Allow Location for your browser in your phone settings, then reload this page.'):(e.message||'No fix'),'warn')},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
 function gfin(){const a=gavg,n=a.length,m=j=>a.reduce((s,p)=>s+p[j],0)/n,E=m(0),N=m(1),sd=Math.sqrt(a.reduce((s,p)=>s+(p[0]-E)**2+(p[1]-N)**2,0)/Math.max(1,n-1));gres={E,N,Z:m(2),sd,n};gavg=null}
-function ori(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute'))h=norm(360-e.alpha);if(h!==null){gh=h;gui()}}
-function gcompass(){const on=()=>{addEventListener('deviceorientationabsolute',ori,true);addEventListener('deviceorientation',ori,true)},DO=window.DeviceOrientationEvent;
+function oriOld(e){let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute'))h=norm(360-e.alpha);if(h!==null){gh=h;gui()}}
+function gcompassOld(){const on=()=>{addEventListener('deviceorientationabsolute',ori,true);addEventListener('deviceorientation',ori,true)},DO=window.DeviceOrientationEvent;
 if(DO&&typeof DO.requestPermission==='function')DO.requestPermission().then(s=>{if(s==='granted')on();else $('gm').textContent='Motion access was not allowed.'}).catch(()=>{$('gm').textContent='Compass is not available here.'});else if(DO)on();else{$('gm').textContent='This device has no compass sensor.';return}setTimeout(()=>{if(gh===null)$('gm').textContent='No compass data yet. Allow Motion access for your browser in your phone settings, hold the phone flat and move it a little. A computer has no compass.'},3000)}
 function gopts(){const P=getPts(),sig=JSON.stringify(P.map(p=>p[0]));if(sig===gsig)return;gsig=sig;const v=$('gt').value;$('gt').innerHTML="<option value=''>None</option>"+P.map((p,i)=>`<option value='${i}'>${esc(p[0])}</option>`).join('');$('gt').value=v}
 function gui(){if(graf)return;graf=requestAnimationFrame(()=>{graf=0;gdraw()})}
@@ -493,6 +527,7 @@ function gdraw(){gopts();const dec=num('gdec')||0,P=getPts().map(p=>({id:p[0],e:
 const hT=gh===null?null:norm(gh+dec);let o='',conv=0,tgtRel=null;
 if(gp){const c=gp.coords;conv=Math.sin(c.latitude*R)*(c.longitude-((u.z-1)*6-177));
 o+=line('Latitude',f(c.latitude,7)+'°')+line('Longitude',f(c.longitude,7)+'°')+line('UTM',u.z+u.h+'  '+f(u.x,2)+' E  '+f(u.y,2)+' N')+(c.accuracy?line('Horizontal accuracy',f(c.accuracy,1)+' m',c.accuracy>10?'warn':'ok'):line('Source','Typed position'))+(c.altitude!=null?line('Altitude',f(c.altitude,1)+' m'):'')}
+if(gon)o+=line('Compass source',gsrc?gsrc+' ('+gevn+' readings)':'waiting for data'+(gevn?', only relative events so far':''),gsrc?'ok':'warn');
 if(hT!==null)o+=line('Heading (magnetic)',f(gh,1)+'°')+line('Heading (true)',f(hT,1)+'°');
 if(u&&T){const dE=T.e-u.x,dN=T.n-u.y,az=norm(Math.atan2(dE,dN)/R);o+=line('To '+T.id,f(Math.hypot(dE,dN),2)+' m')+line('Grid azimuth to target',f(az,1)+'°');if(hT!==null){tgtRel=norm(az-(hT-conv));o+=line(tgtRel>180?'Turn left':'Turn right',f(tgtRel>180?360-tgtRel:tgtRel,0)+'°')}}
 if(gavg)o+=line('Averaging',gavg.length+' of 10');if(gres)o+=line('Averaged ('+gres.n+' fixes)',f(gres.E,2)+' E, '+f(gres.N,2)+' N')+line('Spread',f(gres.sd,2)+' m');
@@ -517,6 +552,17 @@ $('gsta').onclick=()=>{const q=gfix();if(!q){$('gm').textContent='No position ye
 $('mset').onclick=()=>{const la=parseFloat($('mlat').value),lo=parseFloat($('mlon').value),al=parseFloat($('malt').value),hd=parseFloat($('mhd').value);
 if(!(Math.abs(la)<=90&&Math.abs(lo)<=180)){$('gm').textContent='Enter a latitude and longitude in decimal degrees.';return}
 gp={coords:{latitude:la,longitude:lo,accuracy:0,altitude:isFinite(al)?al:null},u:toUTM(la,lo)};gtrk=[[gp.u.x,gp.u.y]];if(isFinite(hd))gh=norm(hd);$('gm').textContent='Using the typed position.';gui()};
+let gsen=null,gevn=0,gsrc='',gon=false;
+const qh=q=>{const [x,y,z,w]=q,r=1-2*(x*x+y*y);let e,n;if(Math.abs(r)>0.7){e=2*(x*y-z*w);n=1-2*(x*x+z*z)}else{e=-2*(x*z+y*w);n=-2*(y*z-x*w)}return norm(Math.atan2(e,n)/R)};
+const hdg=(a,b,g)=>{if(Math.abs(b)<=45)return norm(360-a);const x=b*R,y=g*R,z=a*R;return norm(Math.atan2(-Math.cos(z)*Math.sin(y)-Math.sin(z)*Math.sin(x)*Math.cos(y),-Math.sin(z)*Math.sin(y)+Math.cos(z)*Math.sin(x)*Math.cos(y))/R)};
+function ori(e){gevn++;if(gsrc==='sensor')return;let h=null;if(e.webkitCompassHeading!=null){h=e.webkitCompassHeading;gsrc='ios'}else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute')){h=e.beta==null?norm(360-e.alpha):hdg(e.alpha,e.beta,e.gamma||0);gsrc='event'}if(h!==null)gh=h;gui()}
+async function gsensor(){try{if(!window.AbsoluteOrientationSensor)return false;if(gsen)return true;const s=new AbsoluteOrientationSensor({frequency:20,referenceFrame:'screen'});
+s.addEventListener('reading',()=>{if(!s.quaternion)return;gh=qh(s.quaternion);gevn++;gsrc='sensor';gui()});
+s.addEventListener('error',e=>{if(gsrc==='sensor')gsrc='';gsen=null;$('gm').textContent='Compass sensor error ('+(e.error&&e.error.name||'unknown')+'). In Chrome, open Site settings and make sure Motion sensors is Allowed.';gui()});s.start();gsen=s;return true}catch(e){return false}}
+async function gcompass(){gon=true;gevn=0;if(gsrc!=='sensor')gsrc='';const on=()=>{addEventListener('deviceorientationabsolute',ori,true);addEventListener('deviceorientation',ori,true)},DO=window.DeviceOrientationEvent;
+if(DO&&typeof DO.requestPermission==='function'){try{if(await DO.requestPermission()!=='granted'){$('gm').textContent='Motion access was not allowed.';return}}catch(e){$('gm').textContent='Compass is not available here.';return}on()}
+else{await gsensor();if(DO)on();else if(!gsen){$('gm').textContent='This device has no compass sensor.';return}}
+gui();setTimeout(()=>{if(gh===null)$('gm').textContent='No compass data yet. In Chrome, open Site settings and allow Motion sensors, then reload. Move the phone in a figure of eight to calibrate it.'},3000)}
 $('gboth').onclick=()=>{gcompass();gstart()};
 (()=>{const pp=document.permissionsPolicy||document.featurePolicy,m=[];try{if(pp&&pp.allowsFeature){if(!pp.allowsFeature('geolocation'))m.push('location is not allowed on this page');if(!['accelerometer','gyroscope','magnetometer'].every(x=>pp.allowsFeature(x)))m.push('motion sensors are not allowed on this page')}}catch(e){}
 if(window.isSecureContext===false)m.push('this is not a secure (HTTPS) address');
@@ -530,16 +576,67 @@ skip.add('xcsv');
 const cc=v=>{v=String(v==null?'':v).replace(/\s+/g,' ').trim();return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},crow=a=>a.map(cc).join(',');
 const tcsv=id=>{const t=$(id);if(!t||!t.rows.length)return[];return[...t.rows].map(r=>crow([...r.cells].map(c=>{const i=c.querySelector('input');return i?i.value:c.textContent})))};
 const pcsv=()=>{const rows=['ID,E,N,Z'];$('pts').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{const a=l.split(',').map(s=>s.trim());if(a[0].toLowerCase()!=='id')rows.push(crow(a.slice(0,4)))});return rows};
-function rsum(){const S=[['Coordinates (UTM)','o-fwd'],['Coordinates (geographic)','o-inv'],['Angle converter','o-ang'],['Ellipsoidal inverse','o-vin'],['Plane inverse','o-pl'],['Plane forward','o-pf'],['Traverse','o-trav'],['Levelling','o-lev'],['Total station observation','o-obs'],['Face left / right','o-face'],['Setting out','o-so'],['Resection','o-res'],['Horizontal curve','o-cur'],['Intersection','o-x'],['Polygon area','o-pg'],['Datum transformation','o-xf'],['Geoid height','o-gh'],['2D Helmert','o-h2'],['Vertical curve','o-vc'],['Earthwork','o-ew'],['Booking','o-bk'],['Batch reduction','o-bat'],['GPS','o-gps']],rows=[crow(['Section','Item','Value'])];
+function rsum(){const S=[['Coordinates (UTM)','o-fwd'],['Coordinates (geographic)','o-inv'],['Angle converter','o-ang'],['Ellipsoidal inverse','o-vin'],['Plane inverse','o-pl'],['Plane forward','o-pf'],['Traverse','o-trav'],['Levelling','o-lev'],['Total station observation','o-obs'],['Face left / right','o-face'],['Setting out','o-so'],['Resection','o-res'],['Horizontal curve','o-cur'],['Intersection','o-x'],['Polygon area','o-pg'],['Datum transformation','o-xf'],['Geoid height','o-gh'],['2D Helmert','o-h2'],['Vertical curve','o-vc'],['Earthwork','o-ew'],['Booking','o-bk'],['Batch reduction','o-bat'],['Concrete','o-cn'],['Rebar','o-rb'],['Blockwork','o-bw'],['Paint and tiles','o-pt'],['Excavation','o-ex'],['Estimate','o-boq'],['Schedule','o-sch'],['Punch list','o-pun'],['Stairs','o-st'],['Roof','o-rf'],['Pipe flow','o-pp'],['GPS','o-gps']],rows=[crow(['Section','Item','Value'])];
 S.forEach(([n,o])=>{if(o==='o-gps'&&!gp)return;[...$(o).children].forEach(d=>{const s=d.querySelector('span'),b=d.querySelector('b');if(s&&b)rows.push(crow([n,s.textContent,b.textContent]))})});return rows}
 $('xmk').onclick=()=>{const w=$('xw').value,out=[],blk=(t,rows)=>{if(out.length)out.push('');if(w==='all')out.push(crow(['# '+t]));out.push(...rows)};
 if(w==='pts'||w==='all')blk('Points',pcsv());if(w==='res'||w==='all')blk('Results summary',rsum());
-if(w==='all')[['Traverse','ttab'],['Levelling','ltab'],['Resection','rtab'],['Curve setting-out','ctab'],['Vertical curve','vtab'],['Earthwork','ewtab'],['Booking','bktab'],['Point legs','ptab']].forEach(([n,id])=>{const r=tcsv(id);if(r.length)blk(n,r)});
+if(w==='all')[['Traverse','ttab'],['Levelling','ltab'],['Resection','rtab'],['Curve setting-out','ctab'],['Vertical curve','vtab'],['Earthwork','ewtab'],['Booking','bktab'],['Point legs','ptab'],['Estimate','boqtab'],['Schedule','schtab'],['Site log','logtab'],['Punch list','pltab']].forEach(([n,id])=>{const r=tcsv(id);if(r.length)blk(n,r)});
 $('xcsv').value=out.join('\n');$('xm').textContent=out.length+' lines created. Press Save CSV file, or copy the text below.'};
 $('xsv').onclick=async()=>{if(!$('xcsv').value)$('xmk').onclick();let n=$('xfn').value.trim()||'survey-export.csv';if(!/\.csv$/i.test(n))n+='.csv';const data='\uFEFF'+$('xcsv').value;let dl=null;
 try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch(e){}
 if(dl){try{await dl.save({filename:n,data});$('xm').textContent='Saved '+n+'.'}catch(e){$('xm').textContent=e&&e.code==='declined'?'Save cancelled.':e&&e.code==='host_unavailable'?'This app cannot save files here. Copy the CSV text instead.':'Could not save the file. Copy the CSV text instead.'}return}
 try{const u=URL.createObjectURL(new Blob([data],{type:'text/csv'})),a=document.createElement('a');a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$('xm').textContent='Saving '+n+'. If nothing downloads, copy the CSV text instead.'}catch(e){$('xm').textContent='Could not save the file. Copy the CSV text instead.'}};
+
+/* Construction tools */
+const grp=(g,a,fn)=>{mkf(g,a);a.forEach(([id])=>$(id).addEventListener('input',fn))};
+grp('g-cn',[['qcl','Length (m)',10],['qcw','Width (m)',4],['qcd','Depth (m)',0.15],['qcn','Number of slabs or footings',1],['qdd','Column diameter (m)',0.4],['qdh','Column height (m)',3],['qdn','Number of columns',6],['qcwst','Wastage (%)',5],['qctr','Truck size (m³)',6],['qccem','Cement per m³ (kg)',350]],qt);
+grp('g-rb',[['qrd','Main bar diameter (mm)',16],['qrl','Bar length (m)',6],['qrn','Number of bars',20],['qsb','Beam width (mm)',300],['qsh','Beam depth (mm)',500],['qsc','Cover (mm)',40],['qsd','Stirrup diameter (mm)',8],['qss','Stirrup spacing (mm)',150],['qsl','Beam length (m)',5]],qt);
+grp('g-bw',[['qwl','Wall length (m)',12],['qwh','Wall height (m)',2.7],['qwo','Openings (m²)',4],['qbl','Brick length (mm)',215],['qbh','Brick height (mm)',65],['qbw','Brick width (mm)',102.5],['qbj','Mortar joint (mm)',10],['qbwst','Wastage (%)',5]],qt);
+grp('g-pt',[['qta','Area (m²)',40],['qtc','Coverage per unit (m²)',10],['qto','Coats or layers',2],['qtw','Wastage (%)',10]],qt);
+grp('g-ex',[['qel','Trench length (m)',30],['qew','Width (m)',0.9],['qed','Depth (m)',1.2],['qes','Swell (%)',25],['qet','Truck capacity (m³)',8]],qt);
+grp('g-bq',[['ec','Contingency (%)',5],['eo','Overheads (%)',10],['ep','Profit (%)',8],['etx','Tax (%)',0]],bq);
+grp('g-st',[['wsr','Floor to floor rise (mm)',2800],['wst','Target riser (mm)',175],['wsg','Going rule: 2R + G (mm)',620]],tools);
+grp('g-rf',[['wps','Building span (m)',8],['wpp','Roof pitch (°)',30],['wpo','Eaves overhang (m)',0.4]],tools);
+grp('g-pp',[['wpd','Pipe diameter (mm)',300],['wpl','Gradient (%)',1],['wpn','Manning n',0.013]],tools);
+$('ecur').addEventListener('input',bq);
+function qt(){const v=num,ce=Math.ceil;
+const vr=v('qcl')*v('qcw')*v('qcd')*v('qcn'),vc=Math.PI*(v('qdd')/2)**2*v('qdh')*v('qdn'),vt=vr+vc,vo=vt*(1+v('qcwst')/100),cem=vo*v('qccem');
+$('o-cn').innerHTML=line('Rectangular elements',f(vr,2)+' m³')+line('Round columns',f(vc,2)+' m³')+line('Total volume',f(vt,2)+' m³')+line('Order volume with wastage',f(vo,2)+' m³')+line('Ready-mix trucks',isFinite(vo)&&v('qctr')>0?ce(vo/v('qctr'))+' of '+f(v('qctr'),1)+' m³':'–')+line('Cement',f(cem,0)+' kg ('+(isFinite(cem)?ce(cem/50):'–')+' bags of 50 kg)');
+const wm=d=>d*d/162.2,w1=wm(v('qrd'))*v('qrl')*v('qrn'),b=v('qsb'),h=v('qsh'),c=v('qsc'),d2=v('qsd'),cut=(2*((b-2*c)+(h-2*c))+2*Math.max(10*d2,75))/1000,ns=Math.floor(v('qsl')*1000/v('qss'))+1,w2=wm(d2)*cut*ns;
+$('o-rb').innerHTML=line('Bar weight per metre',f(wm(v('qrd')),3)+' kg')+line('Main bars',f(w1,1)+' kg')+line('Stirrup cut length',f(cut,3)+' m')+line('Number of stirrups',isFinite(ns)?ns:'–')+line('Stirrups',f(w2,1)+' kg')+line('Total steel',f(w1+w2,1)+' kg ('+f((w1+w2)/1000,3)+' t)');
+const net=Math.max(0,v('qwl')*v('qwh')-v('qwo')),L=v('qbl'),H=v('qbh'),W=v('qbw'),J=v('qbj'),per=1/(((L+J)/1000)*((H+J)/1000)),n=net*per,mort=net*W/1000-n*L*H*W/1e9;
+$('o-bw').innerHTML=line('Net wall area',f(net,2)+' m²')+line('Bricks per m²',f(per,1))+line('Bricks needed',f(n,0))+line('With wastage',isFinite(n)?ce(n*(1+v('qbwst')/100)):'–')+line('Mortar',f(mort,2)+' m³');
+const u=v('qta')*v('qto')/v('qtc')*(1+v('qtw')/100);$('o-pt').innerHTML=line('Quantity needed',f(u,2))+line('Round up to',isFinite(u)?ce(u):'–');
+const bank=v('qel')*v('qew')*v('qed'),loose=bank*(1+v('qes')/100);
+$('o-ex').innerHTML=line('Bank volume',f(bank,2)+' m³')+line('Loose volume',f(loose,2)+' m³')+line('Truck loads',v('qet')>0&&isFinite(loose)?ce(loose/v('qet'))+' of '+f(v('qet'),1)+' m³':'–')}
+function tools(){const v=num,rise=v('wsr'),n=Math.max(1,Math.round(rise/v('wst'))),ri=rise/n,g=v('wsg')-2*ri;
+$('o-st').innerHTML=line('Risers',n)+line('Actual riser height',f(ri,1)+' mm')+line('Treads',n-1)+line('Going (tread depth)',f(g,0)+' mm')+line('Total run',f(g*(n-1)/1000,2)+' m')+line('Pitch',f(Math.atan(ri/g)/R,1)+'°',ri>220||g<220?'warn':'ok');
+const run=v('wps')/2,pt=v('wpp')*R,raf=(run+v('wpo'))/Math.cos(pt);
+$('o-rf').innerHTML=line('Half span (run)',f(run,2)+' m')+line('Ridge rise',f(run*Math.tan(pt),2)+' m')+line('Rafter length with overhang',f(raf,2)+' m')+line('Pitch as rise : 12',f(12*Math.tan(pt),1)+' : 12');
+const D=v('wpd')/1000,S=v('wpl')/100,A2=Math.PI*D*D/4,V=Math.pow(D/4,2/3)*Math.sqrt(S)/v('wpn');
+$('o-pp').innerHTML=line('Full-bore velocity',f(V,2)+' m/s')+line('Full-bore flow',f(V*A2*1000,1)+' L/s')+line('Pipe area',f(A2*1e4,1)+' cm²')}
+const tq=(x,t)=>ti(t==='number'?x:String(x).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/</g,'&lt;'),t);
+function itab(id,head,rows,T,extra,cb){buildTable(id,head,rows,()=>{});const tb=$(id).tBodies[0];rows.forEach((r,i)=>{const tr=tb.insertRow();tr.innerHTML=r.map((x,j)=>`<td>${tq(x,T[j])}</td>`).join('')+'<td></td>'.repeat(extra);tr.querySelectorAll('input').forEach((inp,j)=>inp.oninput=()=>{rows[i][j]=T[j]==='number'?parseFloat(inp.value):inp.value;cb()})});cb()}
+const DAYMS=864e5,pdate=s=>Date.parse(s+'T00:00:00Z'),dstr=ms=>new Date(ms).toISOString().slice(0,10),addDays=(s,n)=>dstr(pdate(s)+n*DAYMS),todayMs=()=>{const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())},tdy=new Date().toISOString().slice(0,10);
+let boq=[['Excavation','m3',120,18],['Concrete C25','m3',45,165],['Rebar','kg',3200,1.3],['Blockwork','m2',220,42]],tasks=[['Site clearing',tdy,5,100],['Foundations',addDays(tdy,5),14,40],['Superstructure',addDays(tdy,19),30,0]],slog=[[tdy,'Sunny',12,'Foundations poured, no issues']],punch=[['Cracked tile','Level 2 bathroom','J. Smith','Open']];
+function drawBoq(){itab('boqtab',['Item','Unit','Qty','Rate','Amount'],boq,['text','text','number','number'],1,bq)}
+function bq(){const tb=$('boqtab').tBodies[0],cur=esc($('ecur').value);let s=0;boq.forEach((r,i)=>{const a=(+r[2])*(+r[3]);if(isFinite(a))s+=a;tb.rows[i].cells[4].textContent=f(a,2)});
+const m=x=>cur+f(x,2),c=s*num('ec')/100,o=(s+c)*num('eo')/100,p=(s+c+o)*num('ep')/100,t=(s+c+o+p)*num('etx')/100;
+$('o-boq').innerHTML=line('Subtotal',m(s))+line('Contingency',m(c))+line('Overheads',m(o))+line('Profit',m(p))+line('Tax',m(t))+line('Total',m(s+c+o+p+t),'ok')}
+function drawSch(){itab('schtab',['Task','Start','Days','Done %','End','Planned %'],tasks,['text','date','number','number'],2,sc)}
+function sc(){const tb=$('schtab').tBodies[0],t0=todayMs();let s0=Infinity,e1=-Infinity,tw=0,aw=0,pw=0;
+tasks.forEach((r,i)=>{const st=pdate(r[1]),d=+r[2],c=tb.rows[i].cells;if(!isFinite(st)||!(d>0)){c[4].textContent=c[5].textContent='–';return}
+const en=st+(d-1)*DAYMS,pl=Math.max(0,Math.min(1,((t0-st)/DAYMS+1)/d)),ac=Math.max(0,Math.min(100,+r[3]||0));c[4].textContent=dstr(en);c[5].textContent=f(pl*100,0);s0=Math.min(s0,st);e1=Math.max(e1,en);tw+=d;aw+=d*ac;pw+=d*pl*100});
+if(!tw){$('o-sch').innerHTML=line('Result','Enter task dates and durations','warn');return}
+const act=aw/tw,pln=pw/tw,df=act-pln;
+$('o-sch').innerHTML=line('Project start',dstr(s0))+line('Project finish',dstr(e1))+line('Calendar days',Math.round((e1-s0)/DAYMS)+1)+line('Actual progress',f(act,1)+' %')+line('Planned by today',f(pln,1)+' %')+line('Status',df>=-0.05?'On time or ahead':'Behind by '+f(-df,1)+' points',df>=-0.05?'ok':'warn')}
+const logc=()=>{$('o-log').innerHTML=line('Log entries',slog.length)};
+function punc(){const o=punch.filter(p=>!/^(done|closed|complete)/i.test(String(p[3]).trim())).length;$('o-pun').innerHTML=line('Punch items',punch.length)+line('Open items',o,o?'warn':'ok')+line('Finished items',punch.length-o)}
+function drawLog(){itab('logtab',['Date','Weather','Crew','Notes'],slog,['date','text','number','text'],0,logc);itab('pltab',['Item','Location','Assigned','Status'],punch,['text','text','text','text'],0,punc)}
+$('boqadd').onclick=()=>{boq.push(['','',0,0]);drawBoq()};$('boqdel').onclick=()=>{if(boq.length>1){boq.pop();drawBoq()}};
+$('scadd').onclick=()=>{tasks.push(['',tdy,1,0]);drawSch()};$('scdel').onclick=()=>{if(tasks.length>1){tasks.pop();drawSch()}};
+$('logadd').onclick=()=>{slog.push([tdy,'',0,'']);drawLog()};$('logdel').onclick=()=>{if(slog.length>1){slog.pop();drawLog()}};
+$('pladd').onclick=()=>{punch.push(['','','','Open']);drawLog()};$('pldel').onclick=()=>{if(punch.length>1){punch.pop();drawLog()}};
 
 /* Wire up */
 ["lat","lon","ue","un","uz","uh"].forEach(i=>$(i).addEventListener("input",coord));
@@ -548,7 +645,6 @@ try{const u=URL.createObjectURL(new Blob([data],{type:'text/csv'})),a=document.c
 ["tE","tN"].forEach(i=>$(i).addEventListener("input",trav));
 ["lRL","lEnd","lK","lC"].forEach(i=>$(i).addEventListener("input",lev));
 all();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
