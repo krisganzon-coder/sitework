@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sitework</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b6e6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sitework">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{--bg:#eef1ec;--panel:#fbfcfa;--ink:#1c2a29;--mute:#5b6b69;--line:#cfd8d3;--acc:#0b6e6e;--accink:#fff;--warn:#a8481a;--ok:#2f7d3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111918;--panel:#182322;--ink:#dce7e3;--mute:#8fa3a0;--line:#2b3a38;--acc:#4fc3b8;--accink:#0a1413;--warn:#e8925c;--ok:#76c47f;color-scheme:dark}}
@@ -645,6 +651,7 @@ $('pladd').onclick=()=>{punch.push(['','','','Open']);drawLog()};$('pldel').oncl
 ["tE","tN"].forEach(i=>$(i).addEventListener("input",trav));
 ["lRL","lEnd","lK","lC"].forEach(i=>$(i).addEventListener("input",lev));
 all();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
