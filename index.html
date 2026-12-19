@@ -201,7 +201,8 @@ td:first-child,th:first-child{text-align:left}
 <label>Licence key<textarea id='lk' rows='3'></textarea></label>
 <div class='row'><button class='btn' id='lact'>Activate</button><button class='btn' id='ldeact'>Remove key</button></div>
 <div class='out'><div><span>Status</span><b id='lm'>Free version</b></div></div>
-<p class='note'>Pro unlocks PDF reports, batch reduction, DXF exchange and unlimited saved jobs. The free version keeps 3 jobs.</p>
+<div class='out'><div><span>Pro, yearly</span><b>$59 a year</b></div><div><span>Pro, monthly</span><b>$7.99 a month</b></div><div><span>Team (up to 5 users)</span><b>$199 a year</b></div><div><span>Lifetime, launch offer</span><b>$99</b></div></div>
+<p class='note'>Pro and Team unlock PDF reports, batch reduction, DXF exchange and unlimited saved jobs. The free version keeps 3 jobs. Get a licence key at <a href='https://sitework-website.vercel.app/#pricing' target='_blank' rel='noopener'>the Sitework website</a>.</p>
 </section>
 <section id='t-dt'>
 <h2>Points</h2>
@@ -482,14 +483,14 @@ $('hi').addEventListener('input',bkc);
 const PUB={kty:'EC',crv:'P-256',x:'OutiwqbOJOPsWmBWwdF-EvTnmBC7zvpmP3ZWOVe8-U0',y:'fex6VA_2gADEl0SEHML8VRvPZyj5v48NghSc_UgxH5Q'};
 let pro=false;skip.add('lk');skip.add('dxf');
 const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-async function verifyKey(k){try{const [p,s]=k.split('.');const key=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64u(s),new TextEncoder().encode(p)))return null;const d=JSON.parse(new TextDecoder().decode(b64u(p)));if(d.exp&&Date.now()>Date.parse(d.exp))return null;return d}catch(e){return null}}
+async function verifyKey(k){try{const [p,s]=k.split('.');const key=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64u(s),new TextEncoder().encode(p)))return null;const d=JSON.parse(new TextDecoder().decode(b64u(p)));if(d.exp&&Date.now()>Date.parse(d.exp))d.expired=true;return d}catch(e){return null}}
 const gate=()=>{document.querySelectorAll('.lockmsg').forEach(e=>e.style.display=pro?'none':'block');if(pro)rbuild();else $('rpt').innerHTML=''};
 async function activate(k,quiet){k=k.replace(/\s+/g,'');if(!(window.crypto&&crypto.subtle)){if(!quiet)$('lm').textContent='Licence check is not available in this browser.';return}
-const d=k?await verifyKey(k):null;pro=!!d;$('lm').textContent=pro?'Pro active'+(d.name?' for '+d.name:'')+(d.exp?' until '+d.exp:''):(quiet?'Free version':'That key is not valid.');
+const d=k?await verifyKey(k):null;pro=!!d&&!d.expired;const pl=d&&d.plan==='team'?'Team':'Pro';$('lm').textContent=pro?pl+' active'+(d.name?' for '+d.name:'')+(d.seats?' (up to '+d.seats+' users)':'')+(d.exp?' until '+d.exp:' (no expiry)'):(d&&d.expired?'This licence expired on '+d.exp+'. Renew it on the Sitework website.':(quiet?'Free version':'That key is not valid.'));
 if(pro){try{localStorage.setItem('fst-lic',k)}catch(e){}}gate()}
 $('lact').onclick=()=>activate($('lk').value);
 $('ldeact').onclick=()=>{pro=false;try{localStorage.removeItem('fst-lic')}catch(e){}$('lk').value='';$('lm').textContent='Free version';gate()};
-const _js=$('jsave').onclick;$('jsave').onclick=()=>{if(!pro&&Object.keys(jobs()).length>=3&&!($('jn').value.trim() in jobs())){msg('The free version keeps 3 jobs. Add a licence key below for unlimited jobs.');return}_js()};
+const _js=$('jsave').onclick;$('jsave').onclick=()=>{if(!pro&&Object.keys(jobs()).length>=3&&!($('jn').value.trim() in jobs())){msg('The free version keeps 3 jobs. Pro is $59 a year for unlimited jobs. See the licence section below.');return}_js()};
 const getPts=()=>$('pts').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=3&&isFinite(parseFloat(a[1]))&&isFinite(parseFloat(a[2])));
 const addPts=a=>{if(a.length)$('pts').value=($('pts').value.trim()?$('pts').value.trim()+'\n':'')+a.join('\n');pl()};
 function pl(){const P=getPts();$('o-pts').innerHTML=line('Points',P.length);if(P.length<2){$('ptab').innerHTML='';return}let tot=0,rows='';
