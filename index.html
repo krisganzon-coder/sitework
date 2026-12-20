@@ -197,11 +197,13 @@ td:first-child,th:first-child{text-align:left}
 <div class='row'><button class='btn' id='jshow'>Show job text</button><button class='btn' id='jfrom'>Load from text</button></div>
 <label>Job text<textarea id='jt' rows='5'></textarea></label>
 <p class='note'>A job holds every input on every tab. Copy the job text somewhere safe to move it to another device.</p>
+<h2>Accuracy checks</h2>
+<p class='note'>Checked against published examples: the Vincenty distance and azimuth between Flinders Peak and Buninyong (54,972.271 m), UTM conversion in both directions (to 1 mm), the OSGB36 to WGS84 datum example (to 0.0001 arcsecond) and a textbook traverse closure (1:5,176). Datum presets are national averages, phone GPS is accurate to metres, and quantity tools are estimates. Always verify critical results.</p>
 <h2>Licence</h2>
 <label>Licence key<textarea id='lk' rows='3'></textarea></label>
 <div class='row'><button class='btn' id='lact'>Activate</button><button class='btn' id='ldeact'>Remove key</button></div>
 <div class='out'><div><span>Status</span><b id='lm'>Free version</b></div></div>
-<div class='out'><div><span>Pro, yearly</span><b>$59 a year</b></div><div><span>Pro, monthly</span><b>$7.99 a month</b></div><div><span>Team (up to 5 users)</span><b>$199 a year</b></div><div><span>Lifetime, launch offer</span><b>$99</b></div></div>
+<div class='out'><div><span>Pro, yearly</span><b>$69 a year</b></div><div><span>Pro, monthly</span><b>$8.99 a month</b></div><div><span>Team (up to 5 users)</span><b>$249 a year</b></div><div><span>Lifetime, launch offer</span><b>$149</b></div></div>
 <p class='note'>Pro and Team unlock PDF reports, batch reduction, DXF exchange and unlimited saved jobs. The free version keeps 3 jobs. Get a licence key at <a href='https://sitework-website.vercel.app/#pricing' target='_blank' rel='noopener'>the Sitework website</a>.</p>
 </section>
 <section id='t-dt'>
@@ -217,6 +219,14 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <div class='row'><button class='btn' id='pbat'>Reduce and add to list</button></div>
 <div class='out' id='o-bat'></div>
 <p class='note'>Uses the station, backsight, instrument height and corrections from the Total station tab. Readings are single face.</p>
+<h2>Import and export point files</h2>
+<div class='grid'><label>Import column order<select id='impf'><option value='IENZ'>ID, E, N, Z</option><option value='INEZ'>ID, N, E, Z (PNEZD)</option><option value='ENZ'>E, N, Z (no ID)</option><option value='NEZ'>N, E, Z (no ID)</option></select></label></div>
+<label>Paste points from a total station, GNSS controller or spreadsheet (commas, spaces, tabs or semicolons)<textarea id='imp' rows='5'></textarea></label>
+<div class='row'><button class='btn' id='impb'>Add to points list</button></div><p class='note' id='impm'></p>
+<div class='grid'><label>Export layout<select id='expf'><option value='csv'>CSV: ID, E, N, Z</option><option value='pnez'>CSV: ID, N, E, Z (PNEZD)</option><option value='sp'>Space separated: ID E N Z</option><option value='tab'>Tab separated: ID E N Z</option></select></label></div>
+<div class='row'><button class='btn' id='expb'>Show export text</button></div>
+<label>Export text (copy it, or use the Export tab to save a file)<textarea id='exo' rows='5'></textarea></label>
+<p class='note'>Descriptions after the Z value are ignored. Lines that are not numbers, such as headers, are skipped.</p>
 <h2>DXF exchange</h2>
 <p class='note warn lockmsg'>Pro feature. Enter a licence key on the Jobs tab.</p>
 <div class='row'><button class='btn' id='dxo'>Show DXF</button><button class='btn' id='dxi'>Load DXF into list</button></div>
@@ -227,6 +237,8 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <h2 class='noprint'>Job report</h2>
 <p class='note warn lockmsg'>PDF reports are a Pro feature. Enter a licence key on the Jobs tab.</p>
 <div class='noprint'>
+<div class='grid'><label>Company name<input id='rco' type='text'></label><label>Logo<input id='rlg' type='file' accept='image/*'></label><label>Contact line<input id='rct' type='text'></label></div>
+<p class='note' id='rm'></p>
 <div class='grid'><label>Report title<input id='rt' type='text' value='Survey report'></label><label>Surveyor<input id='rs' type='text'></label><label>Site or client<input id='rc' type='text'></label></div>
 <div class='row' id='rchk'></div>
 <div class='row'><button class='btn' id='rbuild'>Build report</button><button class='btn' id='rprint' style='display:none'>Print or save as PDF</button></div>
@@ -292,6 +304,11 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <div class='tw'><table id='pltab'></table></div>
 <div class='row'><button class='btn' id='pladd'>Add item</button><button class='btn' id='pldel'>Remove last item</button></div>
 <div class='out' id='o-pun'></div>
+<h2>Site photos</h2>
+<div class='grid'><label>Caption (optional)<input id='phc' type='text'></label><label>Add photos<input id='phf' type='file' accept='image/*' multiple></label></div>
+<div class='out' id='o-ph'></div><p class='note' id='phm'></p>
+<div id='phgrid' style='display:flex;flex-wrap:wrap;gap:12px;margin-top:10px'></div>
+<p class='note'>Photos are shrunk to save space and stored with the job on this device. The free version keeps 5 photos. Pro is unlimited.</p>
 <p class='note'>Set an item's status to Done, Closed or Complete to count it as finished.</p>
 </section>
 <section id='t-wt'>
@@ -465,10 +482,10 @@ $('o-bk').innerHTML=line('Points',bk.length)+line('Instrument height used',f(hi)
 $('bkadd').onclick=()=>{bk.push(['','','','','',0,0]);drawBk()};$('bkdel').onclick=()=>{if(bk.length>1){bk.pop();drawBk()}};
 $('bkx').onclick=()=>{$('bkcsv').value=['ID,HCR_L,HCR_R,ZA_L,ZA_R,SD,HT,MeanDir,MeanZ,HD,dH'].concat([...$('bktab').tBodies[0].rows].map((tr,i)=>bk[i].concat([...tr.cells].slice(7).map(c=>c.textContent)).join(','))).join('\n')};
 $('bki').onclick=()=>{const L=$('bkcsv').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=7&&!/^id$/i.test(a[0]));if(L.length){bk=L.map(a=>a.slice(0,7));drawBk()}};
-const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools()};
+const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools();drawPh()};
 const skip=new Set(['jn','jl','jt','bkcsv']),jobs=()=>{try{return JSON.parse(localStorage.getItem('fst-jobs')||'{}')}catch(e){return{}}},msg=t=>$('jm').textContent=t;
-const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch}};
-const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;all()};
+const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch,photos}};
+const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;photos=s.photos||photos;all()};
 function listJobs(){const n=Object.keys(jobs());$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
 $('jsave').onclick=()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{const j=jobs();j[n]=getState();localStorage.setItem('fst-jobs',JSON.stringify(j));listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving is not available here. Use the job text below.')}};
 $('jload').onclick=()=>{const n=$('jl').value,j=jobs()[n];if(j){setState(j);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')};
@@ -490,7 +507,7 @@ const d=k?await verifyKey(k):null;pro=!!d&&!d.expired;const pl=d&&d.plan==='team
 if(pro){try{localStorage.setItem('fst-lic',k)}catch(e){}}gate()}
 $('lact').onclick=()=>activate($('lk').value);
 $('ldeact').onclick=()=>{pro=false;try{localStorage.removeItem('fst-lic')}catch(e){}$('lk').value='';$('lm').textContent='Free version';gate()};
-const _js=$('jsave').onclick;$('jsave').onclick=()=>{if(!pro&&Object.keys(jobs()).length>=3&&!($('jn').value.trim() in jobs())){msg('The free version keeps 3 jobs. Pro is $59 a year for unlimited jobs. See the licence section below.');return}_js()};
+const _js=$('jsave').onclick;$('jsave').onclick=()=>{if(!pro&&Object.keys(jobs()).length>=3&&!($('jn').value.trim() in jobs())){msg('The free version keeps 3 jobs. Pro is $69 a year for unlimited jobs. See the licence section below.');return}_js()};
 const getPts=()=>$('pts').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=3&&isFinite(parseFloat(a[1]))&&isFinite(parseFloat(a[2])));
 const addPts=a=>{if(a.length)$('pts').value=($('pts').value.trim()?$('pts').value.trim()+'\n':'')+a.join('\n');pl()};
 function pl(){const P=getPts();$('o-pts').innerHTML=line('Points',P.length);if(P.length<2){$('ptab').innerHTML='';return}let tot=0,rows='';
@@ -507,10 +524,11 @@ addPts(out.map(r=>[r[0],r[1].toFixed(3),r[2].toFixed(3),r[3].toFixed(3)].join(',
 $('dxo').onclick=()=>{if(!pro)return;let s='0\nSECTION\n2\nENTITIES\n';getPts().forEach(p=>{const z=isFinite(parseFloat(p[3]))?p[3]:'0';s+=`0\nPOINT\n8\nPOINTS\n10\n${p[1]}\n20\n${p[2]}\n30\n${z}\n0\nTEXT\n8\nLABELS\n10\n${+p[1]+0.5}\n20\n${+p[2]+0.5}\n30\n${z}\n40\n1.0\n1\n${p[0]}\n`});$('dxf').value=s+'0\nENDSEC\n0\nEOF\n'};
 $('dxi').onclick=()=>{if(!pro)return;const t=$('dxf').value.split(/\r?\n/).map(s=>s.trim()),out=[];let cur=null,n=0;const push=()=>{if(cur&&cur.x!==undefined)out.push(['D'+(++n),cur.x,cur.y,cur.z||0].join(','))};
 for(let i=0;i+1<t.length;i+=2){const c=t[i],v=t[i+1];if(c==='0'){push();cur=v==='POINT'?{}:null}else if(cur){if(c==='10')cur.x=v;else if(c==='20')cur.y=v;else if(c==='30')cur.z=v}}push();addPts(out)};
-const RS=[['Coordinates (UTM)','o-fwd'],['Traverse','o-trav','ttab'],['Levelling','o-lev','ltab'],['Total station observation','o-obs'],['Face left / right','o-face'],['Setting out','o-so'],['Resection','o-res','rtab'],['Horizontal curve','o-cur','ctab'],['Vertical curve','o-vc','vtab'],['Earthwork','o-ew','ewtab'],['Booking','o-bk','bktab'],['Points','o-pts','ptab']];
+const RS=[['Coordinates (UTM)','o-fwd'],['Traverse','o-trav','ttab'],['Levelling','o-lev','ltab'],['Total station observation','o-obs'],['Face left / right','o-face'],['Setting out','o-so'],['Resection','o-res','rtab'],['Horizontal curve','o-cur','ctab'],['Vertical curve','o-vc','vtab'],['Earthwork','o-ew','ewtab'],['Booking','o-bk','bktab'],['Site photos','o-ph','phgrid'],['Points','o-pts','ptab']];
 $('rchk').innerHTML=RS.map(([n],i)=>`<label style='display:flex;gap:6px;align-items:center'><input type='checkbox' id='rk${i}' checked style='width:auto;margin:0'>${n}</label>`).join('');
 const snap=id=>{const c=$(id).cloneNode(true);c.removeAttribute('id');c.querySelectorAll('input').forEach(i=>i.replaceWith(i.value));return c.outerHTML};
-function rbuild(){if(!pro)return;const r=$('rpt');r.innerHTML='';const t=document.createElement('h2'),m=document.createElement('p');t.textContent=$('rt').value||'Survey report';m.className='note';m.textContent=[$('rs').value,$('rc').value,new Date().toLocaleDateString()].filter(Boolean).join('  |  ');r.append(t,m);
+function rbuild(){if(!pro)return;const r=$('rpt');r.innerHTML='';const t=document.createElement('h2'),m=document.createElement('p');t.textContent=$('rt').value||'Survey report';m.className='note';m.textContent=[$('rs').value,$('rc').value,new Date().toLocaleDateString()].filter(Boolean).join('  |  ');const bh=bget();if(bh.lg||bh.co){const h=document.createElement('div');h.style.cssText='display:flex;align-items:center;gap:14px;margin-bottom:12px';if(bh.lg){const im=document.createElement('img');im.src=bh.lg;im.style.cssText='max-height:56px;max-width:180px';h.appendChild(im)}const cn=document.createElement('div');cn.style.fontWeight='700';cn.textContent=bh.co||'';h.appendChild(cn);r.appendChild(h)}
+r.append(t,m);if(bh.ct){const fl=document.createElement('p');fl.className='note';fl.textContent=bh.ct;r.appendChild(fl)}
 RS.forEach(([n,o,tb],i)=>{if(!$('rk'+i).checked||!$(o).textContent.trim())return;const s=document.createElement('div');s.innerHTML='<h2></h2>'+snap(o)+(tb&&$(tb).textContent.trim()?"<div class='tw'>"+snap(tb)+'</div>':'');s.firstChild.textContent=n;r.appendChild(s)})}
 $('rbuild').onclick=rbuild;
 if(location.protocol==='file:'||matchMedia('(display-mode: standalone)').matches)$('rprint').style.display='';$('rprint').onclick=()=>{try{window.print()}catch(e){}};
@@ -644,6 +662,23 @@ $('boqadd').onclick=()=>{boq.push(['','',0,0]);drawBoq()};$('boqdel').onclick=()
 $('scadd').onclick=()=>{tasks.push(['',tdy,1,0]);drawSch()};$('scdel').onclick=()=>{if(tasks.length>1){tasks.pop();drawSch()}};
 $('logadd').onclick=()=>{slog.push([tdy,'',0,'']);drawLog()};$('logdel').onclick=()=>{if(slog.length>1){slog.pop();drawLog()}};
 $('pladd').onclick=()=>{punch.push(['','','','Open']);drawLog()};$('pldel').onclick=()=>{if(punch.length>1){punch.pop();drawLog()}};
+
+/* Gap fixes: point files, photos, branding */
+['imp','exo','rlg','phf'].forEach(x=>skip.add(x));
+let photos=[];
+const splitRow=l=>l.trim().split(/[,;\t]+|\s+/).filter(x=>x!=='');
+$('impb').onclick=()=>{const f=$('impf').value,L=$('imp').value.split(/\r?\n/).filter(l=>l.trim()),out=[];let n=0;
+L.forEach(l=>{const a=splitRow(l);let id,e,nn,z;if(f==='IENZ')[id,e,nn,z]=a;else if(f==='INEZ')[id,nn,e,z]=a;else if(f==='ENZ'){[e,nn,z]=a;id='P'+(++n)}else{[nn,e,z]=a;id='P'+(++n)}
+if(isFinite(parseFloat(e))&&isFinite(parseFloat(nn)))out.push([id,e,nn,isFinite(parseFloat(z))?z:''].join(','))});
+addPts(out);$('impm').textContent=out.length+' points added to the list.'+(L.length>out.length?' Some lines were skipped (headers or bad numbers).':'')};
+$('expb').onclick=()=>{const f=$('expf').value,sep=f==='sp'?' ':f==='tab'?'\t':',';$('exo').value=getPts().map(p=>{const z=isFinite(parseFloat(p[3]))?p[3]:'';return(f==='pnez'?[p[0],p[2],p[1],z]:[p[0],p[1],p[2],z]).join(sep)}).join('\n')};
+function shrink(file,max,type,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL(type,q))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
+function drawPh(){const g=$('phgrid');g.innerHTML='';photos.forEach((p,i)=>{const d=document.createElement('div'),im=document.createElement('img'),c=document.createElement('div'),b=document.createElement('button');d.style.width='150px';im.src=p.d;im.style.cssText='width:150px;height:110px;object-fit:cover;border-radius:8px;display:block';c.className='note';c.textContent=p.c||('Photo '+(i+1));b.className='btn noprint';b.textContent='Remove';b.style.cssText='padding:4px 10px;font-size:12px;margin-top:4px';b.onclick=()=>{photos.splice(i,1);drawPh()};d.append(im,c,b);g.appendChild(d)});$('o-ph').innerHTML=line('Photos',photos.length+(pro?'':' (free limit 5)'))}
+$('phf').onchange=async e=>{for(const f of [...e.target.files]){if(!pro&&photos.length>=5){$('phm').textContent='The free version keeps 5 photos. Pro allows unlimited photos.';break}try{photos.push({d:await shrink(f,640,'image/jpeg',.6),c:$('phc').value.trim()});$('phm').textContent=''}catch(x){$('phm').textContent='Could not read that photo.'}}e.target.value='';drawPh()};
+const bget=()=>{try{return JSON.parse(localStorage.getItem('fst-brand')||'{}')}catch(e){return{}}},bset=o=>{try{localStorage.setItem('fst-brand',JSON.stringify(o))}catch(e){}};
+(()=>{const b=bget();$('rco').value=b.co||'';$('rct').value=b.ct||''})();
+['rco','rct'].forEach(i=>$(i).addEventListener('input',()=>{const b=bget();b.co=$('rco').value;b.ct=$('rct').value;bset(b)}));
+$('rlg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=bget();b.lg=await shrink(f,260,'image/png');bset(b);$('rm').textContent='Logo saved.'}catch(x){$('rm').textContent='Could not read that image.'}};
 
 /* Wire up */
 ["lat","lon","ue","un","uz","uh"].forEach(i=>$(i).addEventListener("input",coord));
