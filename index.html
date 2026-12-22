@@ -45,6 +45,20 @@ td:first-child,th:first-child{text-align:left}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:7px;font:inherit;font-size:.9rem;cursor:pointer}
 .note{font-size:.82rem;color:var(--mute);margin:8px 0 0}
+html{font-size:var(--fs,18px)}body{font-size:1rem}
+nav button{padding:12px 16px;min-height:48px;font-size:1rem}
+.btn{min-height:48px;font-size:1rem;padding:11px 16px}
+input,select,textarea{min-height:48px;font-size:1rem}
+section{padding:18px}h2{font-size:1.25rem}
+.help{background:rgba(11,110,110,.14);color:var(--ink);border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.5}
+.back{margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chip{border:2px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 16px;border-radius:99px;font:inherit;font-weight:600;cursor:pointer;min-height:48px}
+.chip[aria-pressed="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:16px;padding:16px;font:inherit;cursor:pointer;min-height:120px}
+.tile:hover{border-color:var(--acc)}
+.tile span{font-size:2rem;line-height:1}.tile b{font-size:1.05rem}.tile small{color:var(--mute);font-size:.85rem;line-height:1.35}
 @media print{:root:not(#p){--bg:#fff;--panel:#fff;--ink:#000;--mute:#444;--line:#999;--acc:#000;--warn:#000;--ok:#000}nav,h1,.sub,.noprint,.row{display:none!important}body{background:#fff}main{max-width:none;padding:0}section{border:0;padding:0}}
 </style>
 </head>
@@ -317,6 +331,28 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <h2>Pipe flow (Manning, full bore)</h2><div class='grid' id='g-pp'></div><div class='out' id='o-pp'></div>
 <p class='note'>Check stair dimensions, roof design and drainage capacity against your local building code and the engineer's design.</p>
 </section>
+<section id='t-home'>
+<h2 style='font-size:1.6rem;margin-bottom:6px'>What do you want to do today?</h2>
+<p class='note' style='font-size:1rem'>Pick your job to see only the tools you need.</p>
+<div class='chips'><button class='chip' data-r='W'>Site worker</button><button class='chip' data-r='S'>Surveyor</button><button class='chip' data-r='E'>Estimator</button><button class='chip' data-r='M'>Manager</button><button class='chip' data-r='A'>Everything</button></div>
+<div class='tiles'>
+<button class='tile' data-go='qt'><span>&#129521;</span><b>How much material do I need?</b><small>Concrete, steel bars, blocks, paint, tiles, soil</small></button>
+<button class='tile' data-go='bq'><span>&#128178;</span><b>Work out a cost</b><small>Price a job from your quantities</small></button>
+<button class='tile' data-go='sc'><span>&#128197;</span><b>Track progress</b><small>Are we on time?</small></button>
+<button class='tile' data-go='lg'><span>&#128221;</span><b>Daily log, defects and photos</b><small>Write down what happened on site</small></button>
+<button class='tile' data-go='lev'><span>&#128208;</span><b>Check my levels</b><small>Is my level run within the limit?</small></button>
+<button class='tile' data-go='trav'><span>&#128257;</span><b>Check a survey loop</b><small>See the error and fix it</small></button>
+<button class='tile' data-go='ts'><span>&#128301;</span><b>Total station readings</b><small>Turn readings into coordinates</small></button>
+<button class='tile' data-go='gps'><span>&#128205;</span><b>GPS and compass</b><small>Where am I? Where do I go?</small></button>
+<button class='tile' data-go='wt'><span>&#129692;</span><b>Stairs, roof and pipes</b><small>Check sizes and flow</small></button>
+<button class='tile' data-go='misc'><span>&#128207;</span><b>Area and unit converter</b><small>Feet, metres, plot area</small></button>
+<button class='tile' data-go='job'><span>&#128190;</span><b>Save my work</b><small>Save a job and load it later</small></button>
+<button class='tile' data-go='rp'><span>&#128196;</span><b>Make a report</b><small>Print or save as PDF</small></button>
+</div>
+<p class='note' id='hrole' style='font-size:1rem'></p>
+<div class='row'><button class='btn' id='allt'>Show all tools</button><button class='btn' id='bigt'>Larger text</button></div>
+<p class='note' style='font-size:1rem'>Tip: type your numbers and the answers appear straight away. There is no calculate button. Every tool starts with a short note saying what it is for.</p>
+</section>
 </main>
 
 <script>
@@ -327,10 +363,10 @@ const dms=v=>{const s=v<0?"-":"";v=Math.abs(v);let d=Math.floor(v),m=Math.floor(
 const norm=a=>((a%360)+360)%360;
 
 /* Tabs */
-const tabs=[["t-coord","Coordinates"],["t-inv","Inverse"],["t-trav","Traverse"],["t-lev","Levelling"],["t-ts","Total station"],["t-res","Resection"],["t-cur","Curves"],["t-misc","Area & units"],["t-xf","Transform"],["t-vc","Vertical"],["t-ew","Earthwork"],["t-bk","Booking"],["t-job","Jobs"],["t-dt","Data"],["t-rp","Report"],["t-gps","GPS"],["t-ex","Export"],["t-qt","Quantities"],["t-bq","Estimate"],["t-sc","Schedule"],["t-lg","Site log"],["t-wt","Site tools"]];
+const tabs=[["t-home","Home"],["t-coord","Coordinates"],["t-inv","Inverse"],["t-trav","Traverse"],["t-lev","Levelling"],["t-ts","Total station"],["t-res","Resection"],["t-cur","Curves"],["t-misc","Area & units"],["t-xf","Transform"],["t-vc","Vertical"],["t-ew","Earthwork"],["t-bk","Booking"],["t-job","Jobs"],["t-dt","Data"],["t-rp","Report"],["t-gps","GPS"],["t-ex","Export"],["t-qt","Quantities"],["t-bq","Estimate"],["t-sc","Schedule"],["t-lg","Site log"],["t-wt","Site tools"]];
 tabs.forEach(([id,name],i)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("role","tab");b.onclick=()=>show(id);b.dataset.id=id;$("tabs").appendChild(b)});
 function show(id){tabs.forEach(([t])=>$(t).classList.toggle("on",t===id));[...$("tabs").children].forEach(b=>b.setAttribute("aria-selected",b.dataset.id===id));try{history.replaceState(null,"","#"+id.slice(2))}catch(e){}}
-show("t-"+(location.hash.slice(1)||"coord"));if(!$("t-"+(location.hash.slice(1)||"coord")))show("t-coord");
+const h0=location.hash.slice(1)||"home";show($("t-"+h0)?"t-"+h0:"t-home");
 
 /* UTM (WGS84) */
 const A=6378137,F=1/298.257223563,E2=F*(2-F),EP=E2/(1-E2),K0=.9996;
@@ -679,6 +715,21 @@ const bget=()=>{try{return JSON.parse(localStorage.getItem('fst-brand')||'{}')}c
 (()=>{const b=bget();$('rco').value=b.co||'';$('rct').value=b.ct||''})();
 ['rco','rct'].forEach(i=>$(i).addEventListener('input',()=>{const b=bget();b.co=$('rco').value;b.ct=$('rct').value;bset(b)}));
 $('rlg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=bget();b.lg=await shrink(f,260,'image/png');bset(b);$('rm').textContent='Logo saved.'}catch(x){$('rm').textContent='Could not read that image.'}};
+
+/* Simple home screen and plain language */
+const FR={home:'Home',coord:'Convert coordinates',inv:'Distance and direction',trav:'Check a survey loop',lev:'Check levels',ts:'Total station',res:'Find my position',cur:'Road curve',misc:'Area and units',xf:'Change datum',vc:'Vertical curve',ew:'Cut and fill',bk:'Angle booking',job:'Save and licence',dt:'My points',rp:'Make a report',gps:'GPS and compass',ex:'Save to file',qt:'How much material?',bq:'Cost estimate',sc:'Progress tracker',lg:'Daily log and defects',wt:'Stairs, roof, pipe'};
+const HELP={coord:'Change a place from latitude and longitude into map grid numbers (UTM), and back again.',inv:'Find how far apart two points are, and which way to face to go from one to the other.',trav:'Check that a survey loop closes properly. Type the direction and length of each side. The app shows the error and shares it out.',lev:'Check a run of levels. Type each back reading and front reading. The app tells you if the error is inside the allowed limit.',ts:'Turn total station readings into map coordinates, check the instrument, and find the angle and distance to mark a design point.',res:'Find where your instrument is by measuring to points you already know.',cur:'Lay out a curved road or kerb. Gives the numbers to mark each stake along the curve.',misc:'Work out the area of a plot, change units like feet and metres, and find where two lines cross.',xf:'Change coordinates between two map systems (datums), and between GPS height and sea-level height.',vc:'Work out ground levels along a smooth hump or dip in a road.',ew:'Add up how much soil to cut away and how much to fill, from cross-section areas.',bk:'Record readings taken with the instrument facing both ways and get the averaged result.',job:'Save your work as a job, load it later, and enter your licence key.',dt:'Keep a list of points in one place. Bring points in from your instrument or send them out.',rp:'Build a clean report of your results to print or save as a PDF. This is a Pro feature.',gps:'See where you are, and get an arrow pointing to the point you need to reach.',ex:'Save your results and points as a spreadsheet file (CSV).',qt:'Work out how much material to order: concrete, steel bars, blocks, paint, tiles and trench soil.',bq:'Turn quantities into a price. Type the amount and the rate for each item.',sc:'List your tasks with start dates and how many days each takes. Update the percent done to see if you are on time.',lg:'Write down what happened on site each day, list defects to fix, and add photos.',wt:'Check stair sizes, roof rafter length and how much water a pipe can carry.'};
+const ROLES={W:{n:'Site worker',t:['home','qt','lg','wt','gps','misc','job']},S:{n:'Surveyor',t:['home','ts','lev','trav','coord','inv','gps','res','cur','vc','ew','bk','xf','dt','ex','job']},E:{n:'Estimator',t:['home','qt','bq','sc','ew','misc','rp','ex','job']},M:{n:'Manager',t:['home','sc','lg','bq','rp','ex','qt','job']},A:{n:'Everything',t:null}};
+const ORD=[...$('tabs').children];ORD.forEach(b=>{const k=b.dataset.id.slice(2);if(FR[k])b.textContent=FR[k]});
+Object.keys(HELP).forEach(k=>{const s=$('t-'+k);if(s)s.insertAdjacentHTML('afterbegin',"<button class='btn back' data-go='home'>&larr; Home</button><div class='help'><b>What is this?</b> "+HELP[k]+'</div>')});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('t-'+b.dataset.go);window.scrollTo({top:0})});
+function applyRole(r){const Rr=ROLES[r]||ROLES.W,ok=k=>!Rr.t||Rr.t.includes(k);const kids=ORD.slice();if(Rr.t)kids.sort((a,b)=>{const ia=Rr.t.indexOf(a.dataset.id.slice(2)),ib=Rr.t.indexOf(b.dataset.id.slice(2));return(ia<0?99:ia)-(ib<0?99:ib)});kids.forEach(b=>{$('tabs').appendChild(b);b.style.display=ok(b.dataset.id.slice(2))?'':'none'});document.querySelectorAll('.tile').forEach(t=>t.style.display=ok(t.dataset.go)?'':'none');document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.r===r));$('hrole').textContent=r==='A'?'Showing every tool.':'Showing the tools for: '+Rr.n+'. Tap another job above, or Show all tools.';try{localStorage.setItem('fst-role',r)}catch(e){}}
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>applyRole(c.dataset.r));
+$('allt').onclick=()=>applyRole('A');
+let big=false;try{big=localStorage.getItem('fst-big')==='1'}catch(e){}
+const setBig=v=>{big=v;document.documentElement.style.setProperty('--fs',v?'22px':'18px');$('bigt').textContent=v?'Normal text':'Larger text';try{localStorage.setItem('fst-big',v?'1':'0')}catch(e){}};
+$('bigt').onclick=()=>setBig(!big);setBig(big);
+let r0='W';try{r0=localStorage.getItem('fst-role')||'W'}catch(e){}applyRole(r0);
 
 /* Wire up */
 ["lat","lon","ue","un","uz","uh"].forEach(i=>$(i).addEventListener("input",coord));
