@@ -58,6 +58,7 @@ section{padding:18px}h2{font-size:1.25rem}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:16px;padding:16px;font:inherit;cursor:pointer;min-height:120px}
 .tile:hover{border-color:var(--acc)}
+.csbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:0 0 12px}.csbar select{font-weight:600}
 .tile span{font-size:2rem;line-height:1}.tile b{font-size:1.05rem}.tile small{color:var(--mute);font-size:.85rem;line-height:1.35}
 @media print{:root:not(#p){--bg:#fff;--panel:#fff;--ink:#000;--mute:#444;--line:#999;--acc:#000;--warn:#000;--ok:#000}nav,h1,.sub,.noprint,.row{display:none!important}body{background:#fff}main{max-width:none;padding:0}section{border:0;padding:0}}
 </style>
@@ -66,21 +67,23 @@ section{padding:18px}h2{font-size:1.25rem}
 <main>
 <h1>Sitework</h1>
 <p class="sub">Surveying and construction tools for the field. Everything runs in your browser and stays on your device.</p>
+<div class='csbar'><label>Coordinate system<select id='crs'></select></label><label id='lzrl' style='display:none'>Luzon 1911 region<select id='lzr'><option value='L'>Luzon and Visayas</option><option value='M'>Mindanao</option></select></label><p class='note' id='crsn' style='grid-column:1/-1;margin:0'></p></div>
 <nav role="tablist" id="tabs"></nav>
 
 <section id="t-coord">
-<h2>Geographic to UTM</h2>
+<h2>WGS84 latitude and longitude to your coordinate system</h2>
+<p class="note">Enter the WGS84 position, which is what GPS gives. The coordinate system is chosen at the top of the page.</p>
 <div class="grid">
-<label>Latitude (°)<input id="lat" type="number" step="any" value="-33.8568"></label>
-<label>Longitude (°)<input id="lon" type="number" step="any" value="151.2153"></label>
+<label>Latitude (°)<input id="lat" type="number" step="any" value="14.5995"></label>
+<label>Longitude (°)<input id="lon" type="number" step="any" value="120.9842"></label>
 </div>
 <div class="out" id="o-fwd"></div>
-<h2>UTM to geographic</h2>
+<h2>Your coordinate system to WGS84 latitude and longitude</h2>
 <div class="grid">
-<label>Easting (m)<input id="ue" type="number" step="any" value="334903.6"></label>
-<label>Northing (m)<input id="un" type="number" step="any" value="6252266.4"></label>
-<label>Zone<input id="uz" type="number" min="1" max="60" value="56"></label>
-<label>Hemisphere<select id="uh"><option value="N">North</option><option value="S" selected>South</option></select></label>
+<label>Easting (m)<input id="ue" type="number" step="any" value="500000"></label>
+<label>Northing (m)<input id="un" type="number" step="any" value="1600000"></label>
+<label>Zone number (UTM 1 to 60, Philippines 1 to 5)<input id="uz" type="number" min="1" max="60" value="3"></label>
+<label>Hemisphere<select id="uh"><option value="N" selected>North</option><option value="S">South</option></select></label>
 </div>
 <div class="out" id="o-inv"></div>
 <h2>Angle converter</h2>
@@ -94,10 +97,10 @@ section{padding:18px}h2{font-size:1.25rem}
 <section id="t-inv">
 <h2>Ellipsoidal inverse (Vincenty, WGS84)</h2>
 <div class="grid">
-<label>Lat 1 (°)<input id="p1" type="number" step="any" value="-33.8568"></label>
-<label>Lon 1 (°)<input id="l1" type="number" step="any" value="151.2153"></label>
-<label>Lat 2 (°)<input id="p2" type="number" step="any" value="-37.8136"></label>
-<label>Lon 2 (°)<input id="l2" type="number" step="any" value="144.9631"></label>
+<label>Lat 1 (°)<input id="p1" type="number" step="any" value="14.5995"></label>
+<label>Lon 1 (°)<input id="l1" type="number" step="any" value="120.9842"></label>
+<label>Lat 2 (°)<input id="p2" type="number" step="any" value="10.3157"></label>
+<label>Lon 2 (°)<input id="l2" type="number" step="any" value="123.8854"></label>
 </div>
 <div class="out" id="o-vin"></div>
 <h2>Plane inverse (grid coordinates)</h2>
@@ -125,6 +128,10 @@ section{padding:18px}h2{font-size:1.25rem}
 <div class="tw"><table id="ttab"></table></div>
 <div class="row"><button class="btn" id="tadd">Add leg</button><button class="btn" id="tdel">Remove last leg</button></div>
 <div class="out" id="o-trav"></div>
+<h2>Technical description</h2>
+<div class="grid"><label>Lot number<input id="tdl" type="text"></label><label>Barangay, municipality, province<input id="tdo" type="text"></label><label>Tie to the monument (for example S. 25°10′ E., 450.25 m. from BLLM No. 1)<input id="tdt" type="text"></label></div>
+<div class="row"><button class="btn" id="tdb">Write the description</button></div>
+<label>Description (copy it into your plan)<textarea id="tdx" rows="8"></textarea></label>
 <p class="note">Enter each leg as an azimuth from north (decimal degrees) and a horizontal distance. Corrections are spread in proportion to leg length.</p>
 </section>
 
@@ -168,6 +175,9 @@ section{padding:18px}h2{font-size:1.25rem}
 0 60</textarea></label>
 <div class='out' id='o-pg'></div>
 <h2>Bearing-bearing intersection</h2><div class='grid' id='g-x'></div><div class='out' id='o-x'></div>
+<h2>Azimuth and quadrant bearing</h2>
+<div class='grid'><label>Azimuth from north (°)<input id='qaz' type='number' step='any' value='54.18'></label><label>Quadrant bearing, for example N. 54°11′ E.<input id='qbt' type='text' value='N. 54°11′ E.'></label></div>
+<div class='out' id='o-qb'></div>
 <h2>Length units</h2>
 <div class='grid'><label>Value<input id='lv' type='number' step='any' value='100'></label><label>Unit<select id='lu'><option value='1'>Metres</option><option value='1000'>Kilometres</option><option value='0.3048'>International feet</option><option value='0.3048006096'>US survey feet</option><option value='20.1168'>Chains (66 ft)</option><option value='0.201168'>Links</option></select></label></div>
 <div class='out' id='o-len'></div>
@@ -175,7 +185,7 @@ section{padding:18px}h2{font-size:1.25rem}
 </section>
 <section id='t-xf'>
 <h2>Datum transformation (7-parameter Helmert)</h2>
-<div class='grid'><label>Preset<select id='xp'><option value=''>Custom</option><option value='ed'>ED50 to WGS84 (approx.)</option><option value='os'>OSGB36 to WGS84 (approx.)</option></select></label><label>From ellipsoid<select id='xs'></select></label><label>To ellipsoid<select id='xt'></select></label></div>
+<div class='grid'><label>Preset<select id='xp'><option value=''>Custom</option><option value='ed'>ED50 to WGS84 (approx.)</option><option value='os'>OSGB36 to WGS84 (approx.)</option><option value='prs'>PRS92 to WGS84 (Philippines)</option><option value='lz'>Luzon 1911 to WGS84 (Luzon and Visayas)</option><option value='lzm'>Luzon 1911 to WGS84 (Mindanao)</option></select></label><label>From ellipsoid<select id='xs'></select></label><label>To ellipsoid<select id='xt'></select></label></div>
 <div class='grid' id='g-xf'></div><div class='out' id='o-xf'></div>
 <p class='note'>Position-vector convention, rotations in arcseconds. Presets are national averages good to a few metres. Use your authority's parameters or grid shift for survey-grade work.</p>
 <h2>Geoid height</h2><div class='grid' id='g-gh'></div><div class='out' id='o-gh'></div>
@@ -495,7 +505,7 @@ const g=xyz2geo([num('xdx')+k*X-rz*Y+ry*Z,num('xdy')+rz*X+k*Y-rx*Z,num('xdz')-ry
 $('o-xf').innerHTML=line('Latitude',f(g.lat,8)+'°')+line('Longitude',f(g.lon,8)+'°')+line('Lat (DMS)',dms(g.lat))+line('Lon (DMS)',dms(g.lon))+line('Height',f(g.h)+' m');
 const N=num('gN');$('o-gh').innerHTML=line('H = h − N',f(num('gh')-N)+' m')+line('h = H + N',f(num('gH')+N)+' m');
 const th=num('hth')*R,m=1+num('hsc')*1e-6,e=num('hE'),n=num('hN');$('o-h2').innerHTML=line('E′',f(num('htE')+m*(e*Math.cos(th)-n*Math.sin(th))))+line('N′',f(num('htN')+m*(e*Math.sin(th)+n*Math.cos(th))))}
-$('xp').onchange=()=>{const P={ed:['intl','wgs84',-87,-98,-121,0,0,0,0],os:['airy','wgs84',446.448,-125.157,542.06,0.1502,0.247,0.8421,-20.4894]}[$('xp').value];if(P){$('xs').value=P[0];$('xt').value=P[1];['xdx','xdy','xdz','xrx','xry','xrz','xsc'].forEach((id,i)=>$(id).value=P[i+2])}xf()};
+$('xp').onchange=()=>{const P={ed:['intl','wgs84',-87,-98,-121,0,0,0,0],os:['airy','wgs84',446.448,-125.157,542.06,0.1502,0.247,0.8421,-20.4894],prs:['clarke','wgs84',-127.62,-67.24,-47.04,3.068,-4.903,-1.578,-1.06],lz:['clarke','wgs84',-133,-77,-51,0,0,0,0],lzm:['clarke','wgs84',-133,-79,-72,0,0,0,0]}[$('xp').value];if(P){$('xs').value=P[0];$('xt').value=P[1];['xdx','xdy','xdz','xrx','xry','xrz','xsc'].forEach((id,i)=>$(id).value=P[i+2])}xf()};
 function vcurve(){const g1=num('vg1')/100,g2=num('vg2')/100,L=num('vL'),pi=num('vPI'),z0=num('vRL'),iv=num('vI');
 if(!(L>0)){$('o-vc').innerHTML=line('Result','Enter a positive curve length','warn');$('vtab').innerHTML='';return}
 const b=pi-L/2,e=pi+L/2,zb=z0-g1*L/2,A=(g2-g1)*100,el=x=>zb+g1*x+(g2-g1)/(2*L)*x*x,xt=g2!==g1?-g1*L/(g2-g1):-1;
@@ -586,7 +596,7 @@ function gopts(){const P=getPts(),sig=JSON.stringify(P.map(p=>p[0]));if(sig===gs
 function gui(){if(graf)return;graf=requestAnimationFrame(()=>{graf=0;gdraw()})}
 function gdraw(){gopts();const dec=num('gdec')||0,P=getPts().map(p=>({id:p[0],e:+p[1],n:+p[2]})),u=gp?gp.u:null,ti=$('gt').value,T=ti!==''?P[+ti]:null;
 const hT=gh===null?null:norm(gh+dec);let o='',conv=0,tgtRel=null;
-if(gp){const c=gp.coords;conv=Math.sin(c.latitude*R)*(c.longitude-((u.z-1)*6-177));
+if(gp){const c=gp.coords;conv=Math.sin(c.latitude*R)*(c.longitude-(u.cm!==undefined?u.cm:(u.z-1)*6-177));
 o+=line('Latitude',f(c.latitude,7)+'°')+line('Longitude',f(c.longitude,7)+'°')+line('UTM',u.z+u.h+'  '+f(u.x,2)+' E  '+f(u.y,2)+' N')+(c.accuracy?line('Horizontal accuracy',f(c.accuracy,1)+' m',c.accuracy>10?'warn':'ok'):line('Source','Typed position'))+(c.altitude!=null?line('Altitude',f(c.altitude,1)+' m'):'')}
 if(gon)o+=line('Compass source',gsrc?gsrc+' ('+gevn+' readings)':'waiting for data'+(gevn?', only relative events so far':''),gsrc?'ok':'warn');
 if(hT!==null)o+=line('Heading (magnetic)',f(gh,1)+'°')+line('Heading (true)',f(hT,1)+'°');
@@ -718,7 +728,7 @@ $('rlg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=b
 
 /* Simple home screen and plain language */
 const FR={home:'Home',coord:'Convert coordinates',inv:'Distance and direction',trav:'Check a survey loop',lev:'Check levels',ts:'Total station',res:'Find my position',cur:'Road curve',misc:'Area and units',xf:'Change datum',vc:'Vertical curve',ew:'Cut and fill',bk:'Angle booking',job:'Save and licence',dt:'My points',rp:'Make a report',gps:'GPS and compass',ex:'Save to file',qt:'How much material?',bq:'Cost estimate',sc:'Progress tracker',lg:'Daily log and defects',wt:'Stairs, roof, pipe'};
-const HELP={coord:'Change a place from latitude and longitude into map grid numbers (UTM), and back again.',inv:'Find how far apart two points are, and which way to face to go from one to the other.',trav:'Check that a survey loop closes properly. Type the direction and length of each side. The app shows the error and shares it out.',lev:'Check a run of levels. Type each back reading and front reading. The app tells you if the error is inside the allowed limit.',ts:'Turn total station readings into map coordinates, check the instrument, and find the angle and distance to mark a design point.',res:'Find where your instrument is by measuring to points you already know.',cur:'Lay out a curved road or kerb. Gives the numbers to mark each stake along the curve.',misc:'Work out the area of a plot, change units like feet and metres, and find where two lines cross.',xf:'Change coordinates between two map systems (datums), and between GPS height and sea-level height.',vc:'Work out ground levels along a smooth hump or dip in a road.',ew:'Add up how much soil to cut away and how much to fill, from cross-section areas.',bk:'Record readings taken with the instrument facing both ways and get the averaged result.',job:'Save your work as a job, load it later, and enter your licence key.',dt:'Keep a list of points in one place. Bring points in from your instrument or send them out.',rp:'Build a clean report of your results to print or save as a PDF. This is a Pro feature.',gps:'See where you are, and get an arrow pointing to the point you need to reach.',ex:'Save your results and points as a spreadsheet file (CSV).',qt:'Work out how much material to order: concrete, steel bars, blocks, paint, tiles and trench soil.',bq:'Turn quantities into a price. Type the amount and the rate for each item.',sc:'List your tasks with start dates and how many days each takes. Update the percent done to see if you are on time.',lg:'Write down what happened on site each day, list defects to fix, and add photos.',wt:'Check stair sizes, roof rafter length and how much water a pipe can carry.'};
+const HELP={coord:'Change a position between WGS84 latitude and longitude and the coordinate system chosen at the top of the page: UTM, PRS92 Philippines zones or Luzon 1911 zones.',inv:'Find how far apart two points are, and which way to face to go from one to the other.',trav:'Check that a survey loop closes properly. Type the direction and length of each side. The app shows the error and shares it out.',lev:'Check a run of levels. Type each back reading and front reading. The app tells you if the error is inside the allowed limit.',ts:'Turn total station readings into map coordinates, check the instrument, and find the angle and distance to mark a design point.',res:'Find where your instrument is by measuring to points you already know.',cur:'Lay out a curved road or kerb. Gives the numbers to mark each stake along the curve.',misc:'Work out the area of a plot, change units like feet and metres, and find where two lines cross.',xf:'Change coordinates between two map systems (datums), and between GPS height and sea-level height.',vc:'Work out ground levels along a smooth hump or dip in a road.',ew:'Add up how much soil to cut away and how much to fill, from cross-section areas.',bk:'Record readings taken with the instrument facing both ways and get the averaged result.',job:'Save your work as a job, load it later, and enter your licence key.',dt:'Keep a list of points in one place. Bring points in from your instrument or send them out.',rp:'Build a clean report of your results to print or save as a PDF. This is a Pro feature.',gps:'See where you are, and get an arrow pointing to the point you need to reach.',ex:'Save your results and points as a spreadsheet file (CSV).',qt:'Work out how much material to order: concrete, steel bars, blocks, paint, tiles and trench soil.',bq:'Turn quantities into a price. Type the amount and the rate for each item.',sc:'List your tasks with start dates and how many days each takes. Update the percent done to see if you are on time.',lg:'Write down what happened on site each day, list defects to fix, and add photos.',wt:'Check stair sizes, roof rafter length and how much water a pipe can carry.'};
 const ROLES={W:{n:'Site worker',t:['home','qt','lg','wt','gps','misc','job']},S:{n:'Surveyor',t:['home','ts','lev','trav','coord','inv','gps','res','cur','vc','ew','bk','xf','dt','ex','job']},E:{n:'Estimator',t:['home','qt','bq','sc','ew','misc','rp','ex','job']},M:{n:'Manager',t:['home','sc','lg','bq','rp','ex','qt','job']},A:{n:'Everything',t:null}};
 const ORD=[...$('tabs').children];ORD.forEach(b=>{const k=b.dataset.id.slice(2);if(FR[k])b.textContent=FR[k]});
 Object.keys(HELP).forEach(k=>{const s=$('t-'+k);if(s)s.insertAdjacentHTML('afterbegin',"<button class='btn back' data-go='home'>&larr; Home</button><div class='help'><b>What is this?</b> "+HELP[k]+'</div>')});
@@ -730,6 +740,56 @@ let big=false;try{big=localStorage.getItem('fst-big')==='1'}catch(e){}
 const setBig=v=>{big=v;document.documentElement.style.setProperty('--fs',v?'22px':'18px');$('bigt').textContent=v?'Normal text':'Larger text';try{localStorage.setItem('fst-big',v?'1':'0')}catch(e){}};
 $('bigt').onclick=()=>setBig(!big);setBig(big);
 let r0='W';try{r0=localStorage.getItem('fst-role')||'W'}catch(e){}applyRole(r0);
+
+/* Philippine and other coordinate systems */
+const CL=[6378206.4,1/294.978698213898],WG=[6378137,1/298.257223563];
+const DT={wgs84:{n:'WGS84',e:WG,p:[0,0,0,0,0,0,0]},prs92:{n:'PRS92',e:CL,p:[-127.62,-67.24,-47.04,3.068,-4.903,-1.578,-1.06]},luzon:{n:'Luzon 1911',e:CL,p:[-133,-77,-51,0,0,0,0]},luzonm:{n:'Luzon 1911 (Mindanao)',e:CL,p:[-133,-79,-72,0,0,0,0]}};
+const ZN=['I','II','III','IV','V'],CMS=[117,119,121,123,125];
+const CRSL=[['wgs84','WGS84 latitude and longitude (GPS)','wgs84',null,'World'],['utm','WGS84 / UTM, zone found automatically','wgs84',{t:'utm'},'World'],['utm50','WGS84 / UTM zone 50N','wgs84',{t:'utm',z:50},'World'],['utm51','WGS84 / UTM zone 51N','wgs84',{t:'utm',z:51},'World'],['utm52','WGS84 / UTM zone 52N','wgs84',{t:'utm',z:52},'World'],
+['prs92g','PRS92 latitude and longitude','prs92',null,'Philippines: PRS92 (current standard)'],['ptm','PRS92 / Philippines zone, found automatically','prs92',{t:'ptm'},'Philippines: PRS92 (current standard)'],
+...ZN.map((n,i)=>['ptm'+(i+1),'PRS92 / Philippines zone '+n+' ('+CMS[i]+'°E)','prs92',{t:'ptm',z:i+1},'Philippines: PRS92 (current standard)']),
+['lzg','Luzon 1911 latitude and longitude','luzon',null,'Philippines: Luzon 1911 (older surveys)'],['lzp','Luzon 1911 / Philippines zone, found automatically','luzon',{t:'ptm'},'Philippines: Luzon 1911 (older surveys)'],
+...ZN.map((n,i)=>['lz'+(i+1),'Luzon 1911 / Philippines zone '+n+' ('+CMS[i]+'°E)','luzon',{t:'ptm',z:i+1},'Philippines: Luzon 1911 (older surveys)']),
+['local','Local or assumed grid (no conversion)','wgs84',{t:'local'},'Other']];
+const crsSel=$('crs');[...new Set(CRSL.map(c=>c[4]))].forEach(g=>{const og=document.createElement('optgroup');og.label=g;CRSL.filter(c=>c[4]===g).forEach(c=>{const o=document.createElement('option');o.value=c[0];o.textContent=c[1];og.appendChild(o)});crsSel.appendChild(og)});
+try{crsSel.value=localStorage.getItem('fst-crs')||'ptm'}catch(e){crsSel.value='ptm'}
+function cur(){const c=CRSL.find(x=>x[0]===crsSel.value)||CRSL[6];let dk=c[2];if(dk==='luzon'&&$('lzr').value==='M')dk='luzonm';return{id:c[0],name:c[1],dk,d:DT[dk],pr:c[3]}}
+function helm(X,p,inv){const s=1+p[6]*1e-6,as=Math.PI/648000,rx=p[3]*as,ry=p[4]*as,rz=p[5]*as,F=v=>[p[0]+s*v[0]-rz*v[1]+ry*v[2],p[1]+rz*v[0]+s*v[1]-rx*v[2],p[2]-ry*v[0]+rx*v[1]+s*v[2]];if(!inv)return F(X);let v=X.slice();for(let i=0;i<6;i++){const f=F(v);v=[v[0]-(f[0]-X[0]),v[1]-(f[1]-X[1]),v[2]-(f[2]-X[2])]}return v}
+const toWgs=(la,lo,h,d)=>{const g=xyz2geo(helm(geo2xyz(la,lo,h,d.e),d.p,false),WG);return[g.lat,g.lon,g.h]};
+const fromWgs=(la,lo,h,d)=>{const g=xyz2geo(helm(geo2xyz(la,lo,h,WG),d.p,true),d.e);return[g.lat,g.lon,g.h]};
+function tmFwd(la,lo,[a,f],k0,l0,fe,fn){const e2=f*(2-f),ep=e2/(1-e2),p=la*R,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p)**2,C=ep*c*c,A_=(lo-l0)*R*c,N=a/Math.sqrt(1-e2*s*s),M=a*((1-e2/4-3*e2**2/64-5*e2**3/256)*p-(3*e2/8+3*e2**2/32+45*e2**3/1024)*Math.sin(2*p)+(15*e2**2/256+45*e2**3/1024)*Math.sin(4*p)-(35*e2**3/3072)*Math.sin(6*p));
+return{x:fe+k0*N*(A_+(1-t+C)*A_**3/6+(5-18*t+t*t+72*C-58*ep)*A_**5/120),y:fn+k0*(M+N*Math.tan(p)*(A_*A_/2+(5-t+9*C+4*C*C)*A_**4/24+(61-58*t+t*t+600*C-330*ep)*A_**6/720))}}
+function tmInv(x,y,[a,f],k0,l0,fe,fn){const e2=f*(2-f),ep=e2/(1-e2),M=(y-fn)/k0,mu=M/(a*(1-e2/4-3*e2**2/64-5*e2**3/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2)),xx=x-fe,
+p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu),s=Math.sin(p1),c=Math.cos(p1),C=ep*c*c,T=Math.tan(p1)**2,N=a/Math.sqrt(1-e2*s*s),Rr=a*(1-e2)/Math.pow(1-e2*s*s,1.5),D=xx/(N*k0);
+const lat=p1-(N*Math.tan(p1)/Rr)*(D*D/2-(5+3*T+10*C-4*C*C-9*ep)*D**4/24+(61+90*T+298*C+45*T*T-252*ep-3*C*C)*D**6/720),lon=l0*R+(D-(1+2*T+C)*D**3/6+(5-2*C+28*T-3*C*C+8*ep+24*T*T)*D**5/120)/c;return{lat:lat/R,lon:lon/R}}
+function zoneOf(pr,lon,zin){if(pr.t==='utm'){const z=pr.z||(+zin)||Math.floor((lon+180)/6)+1;return{z,cm:(z-1)*6-177,k:.9996,lab:z+''}}const i=pr.z?pr.z-1:(zin>=1&&zin<=5?Math.round(zin)-1:CMS.reduce((b,c,j)=>Math.abs(lon-c)<Math.abs(lon-CMS[b])?j:b,0));return{z:i+1,cm:CMS[i],k:.99995,lab:'Zone '+ZN[i]}}
+function projFwd(la,lo,h){const c=cur(),g=fromWgs(la,lo,h,c.d);if(!c.pr)return{geo:true,lat:g[0],lon:g[1],c,la,lo};if(c.pr.t==='local')return{local:true,c};
+const zz=zoneOf(c.pr,g[1]),e=c.d.e,e2=e[1]*(2-e[1]),ep=e2/(1-e2),p=tmFwd(g[0],g[1],e,zz.k,zz.cm,5e5,c.pr.t==='utm'&&g[0]<0?1e7:0),dl=(g[1]-zz.cm)*R,cs=Math.cos(g[0]*R);
+return{x:p.x,y:p.y,lab:zz.lab,z:zz.z,cm:zz.cm,conv:Math.sin(g[0]*R)*(g[1]-zz.cm),sf:zz.k*(1+(dl*cs)**2*(1+ep*cs*cs)/2),lat:g[0],lon:g[1],c,la,lo}}
+function toUTM(la,lo){const r=projFwd(la,lo,0);if(r.x!==undefined)return{z:r.lab,x:r.x,y:r.y,h:r.c.pr.t==='utm'?(la<0?'S':'N'):'',cm:r.cm};const z=Math.floor((lo+180)/6)+1,p=tmFwd(la,lo,WG,.9996,(z-1)*6-177,5e5,la<0?1e7:0);return{z:z,x:p.x,y:p.y,h:la<0?'S':'N',cm:(z-1)*6-177}}
+function coord(){const la=num('lat'),lo=num('lon'),c=cur();let r=projFwd(la,lo,0),o='';const shift=(g)=>{const dN=(g[0]-la)*110574,dE=(g[1]-lo)*111320*Math.cos(la*R);return line('Shift from WGS84',f(Math.hypot(dE,dN),2)+' m')};
+if(r.local)o=line('Local grid','No conversion needed. Type your own coordinates.');
+else if(r.geo)o=line('System',c.name)+line('Latitude',f(r.lat,8)+'°')+line('Longitude',f(r.lon,8)+'°')+line('Lat (DMS)',dms(r.lat))+line('Lon (DMS)',dms(r.lon))+(c.dk!=='wgs84'?shift([r.lat,r.lon]):'');
+else o=line('System',c.name)+line('Zone',r.lab)+line('Central meridian',r.cm+'°E')+line('Easting',f(r.x)+' m')+line('Northing',f(r.y)+' m')+line('Grid convergence',dms(r.conv))+line('Point scale factor',r.sf.toFixed(7))+(c.dk!=='wgs84'?shift([r.lat,r.lon]):'');
+$('o-fwd').innerHTML=o;
+let rr='';if(!c.pr||c.pr.t==='local')rr=line('Result','Choose a UTM or Philippines zone system at the top of the page.','warn');
+else{const e=num('ue'),n=num('un'),zin=num('uz'),hs=$('uh').value;let cm,k,fn=0;if(c.pr.t==='utm'){const z=c.pr.z||zin;cm=(z-1)*6-177;k=.9996;fn=hs==='S'?1e7:0}else{const i=Math.round(c.pr.z||zin)-1;cm=CMS[i];k=.99995}
+if(!isFinite(cm))rr=line('Result','Enter a valid zone number','warn');else{const g=tmInv(e,n,c.d.e,k,cm,5e5,fn),w=toWgs(g.lat,g.lon,0,c.d);rr=line('WGS84 latitude',f(w[0],8)+'°')+line('WGS84 longitude',f(w[1],8)+'°')+line('Lat (DMS)',dms(w[0]))+line('Lon (DMS)',dms(w[1]));if(c.dk!=='wgs84')rr+=line(c.d.n+' latitude',f(g.lat,8)+'°')+line(c.d.n+' longitude',f(g.lon,8)+'°')}}
+$('o-inv').innerHTML=rr;crsNote()}
+function crsNote(){const c=cur(),z=c.pr&&c.pr.t==='ptm'?(c.pr.z?'Zone '+ZN[c.pr.z-1]+', central meridian '+CMS[c.pr.z-1]+'°E.':'The zone is found from the longitude (zones are 2° wide, 117°E to 125°E).'):c.pr&&c.pr.t==='utm'?'UTM, scale factor 0.9996.':'';$('lzrl').style.display=c.id.startsWith('lz')?'':'none';$('crsn').textContent='Datum: '+c.d.n+' ('+(c.d.e===CL?'Clarke 1866':'WGS84')+' ellipsoid). '+z+' Results, GPS and points follow this system.'+(c.dk!=='wgs84'?' Positions in this datum are about 200 m from WGS84, so the app applies the official datum shift. Latitude and longitude on the Inverse tab are read in this datum.':'')}
+const vinc0=vinc,vincE=new Function('A','F','R','norm','return '+vinc0.toString());
+vinc=(p1,l1,p2,l2)=>{const e=cur().d.e;return vincE(e[0],e[1],R,norm)(p1,l1,p2,l2)};
+crsSel.addEventListener('change',()=>{try{localStorage.setItem('fst-crs',crsSel.value)}catch(e){}coord();inverse();if(gp){gp.u=toUTM(gp.coords.latitude,gp.coords.longitude);gtrk=[[gp.u.x,gp.u.y]]}gdraw()});
+$('lzr').addEventListener('change',()=>{coord();inverse();if(gp){gp.u=toUTM(gp.coords.latitude,gp.coords.longitude);gtrk=[[gp.u.x,gp.u.y]]}gdraw()});
+const qbr=(az,sec)=>{az=norm(az);const q4=Math.round(az*3600);if(q4%324000===0)return['due North','due East','due South','due West'][(q4/324000)%4];let a,b,c;if(az<90){a='N';c='E';b=az}else if(az<180){a='S';c='E';b=180-az}else if(az<270){a='S';c='W';b=az-180}else{a='N';c='W';b=360-az}let d=Math.floor(b),m=Math.floor((b-d)*60),s=Math.round(((b-d)*60-m)*60);if(!sec){m=Math.round((b-d)*60);s=0}if(s===60){s=0;m++}if(m===60){m=0;d++}return a+'. '+d+'°'+String(m).padStart(2,'0')+'′'+(sec?String(s).padStart(2,'0')+'″':'')+' '+c+'.'};
+function qbc(e){let az=num('qaz');if(e&&e.target.id==='qbt'){const m=$('qbt').value.toUpperCase().match(/^\s*([NS])\.?\s*([\d.\s°'′″"-]+?)\s*([EW])\.?\s*$/);if(m){const t=pas(m[2]);az=m[1]==='N'?(m[3]==='E'?t:360-t):(m[3]==='E'?180-t:180+t);$('qaz').value=+az.toFixed(6)}}else if(isFinite(az))$('qbt').value=qbr(az);
+$('o-qb').innerHTML=isFinite(az)?line('Azimuth',dms(norm(az)))+line('Quadrant bearing (minutes)',qbr(az))+line('Quadrant bearing (seconds)',qbr(az,true))+line('Back bearing',qbr(norm(az+180))):line('Result','Check the bearing','warn')}
+['qaz','qbt'].forEach(i=>$(i).addEventListener('input',qbc));
+$('tdb').onclick=()=>{const lot=$('tdl').value.trim()||'___',loc=$('tdo').value.trim()||'___',tie=$('tdt').value.trim()||'___';let s='A parcel of land, Lot '+lot+', situated in '+loc+'.\n\nBeginning at a point marked "1" on plan, being '+tie+';\n\n';
+let sE=0,sN=0,P=0;const dd=legs.map(([a,l])=>{const dE=l*Math.sin(a*R),dN=l*Math.cos(a*R);sE+=dE;sN+=dN;P+=l;return[dE,dN,l]});
+legs.forEach(([az,d],i)=>{s+='thence '+qbr(az)+', '+(+d).toFixed(2)+' meters to '+(i===legs.length-1?'point 1, the point of beginning':'point '+(i+2))+';\n'});
+s+='\ncontaining an area of '+areaAdj(dd,sE,sN,P)+', more or less.';$('tdx').value=s};
+skip.add('tdx');qbc();crsNote();
 
 /* Wire up */
 ["lat","lon","ue","un","uz","uh"].forEach(i=>$(i).addEventListener("input",coord));
