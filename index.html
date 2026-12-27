@@ -123,13 +123,13 @@ section{padding:18px}h2{font-size:1.25rem}
 <h2>Closed traverse, Bowditch adjustment</h2>
 <div class="grid">
 <label>Start E (m)<input id="tE" type="number" step="any" value="5000"></label>
-<label>Start N (m)<input id="tN" type="number" step="any" value="5000"></label>
+<label>Start N (m)<input id="tN" type="number" step="any" value="5000"></label><label>Type of survey<select id="tcl"><option value="5000">Lot survey (1:5,000)</option><option value="10000">Secondary control (1:10,000)</option><option value="20000">Primary control (1:20,000)</option><option value="2000">Rough check (1:2,000)</option></select></label>
 </div>
 <div class="tw"><table id="ttab"></table></div>
 <div class="row"><button class="btn" id="tadd">Add leg</button><button class="btn" id="tdel">Remove last leg</button></div>
 <div class="out" id="o-trav"></div>
 <h2>Technical description</h2>
-<div class="grid"><label>Lot number<input id="tdl" type="text"></label><label>Barangay, municipality, province<input id="tdo" type="text"></label><label>Tie to the monument (for example S. 25°10′ E., 450.25 m. from BLLM No. 1)<input id="tdt" type="text"></label></div>
+<div class="grid"><label>Lot number<input id="tdl" type="text"></label><label>Barangay, municipality, province<input id="tdo" type="text"></label><label>Tie to the monument, if you want to type it (for example S. 25°10′ E., 450.25 m. from BLLM No. 1)<input id="tdt" type="text"></label><label>BLLM name or number<input id="tdm" type="text"></label><label>BLLM easting (m)<input id="tdme" type="number" step="any"></label><label>BLLM northing (m)<input id="tdmn" type="number" step="any"></label></div>
 <div class="row"><button class="btn" id="tdb">Write the description</button></div>
 <label>Description (copy it into your plan)<textarea id="tdx" rows="8"></textarea></label>
 <p class="note">Enter each leg as an azimuth from north (decimal degrees) and a horizontal distance. Corrections are spread in proportion to leg length.</p>
@@ -190,6 +190,13 @@ section{padding:18px}h2{font-size:1.25rem}
 <p class='note'>Position-vector convention, rotations in arcseconds. Presets are national averages good to a few metres. Use your authority's parameters or grid shift for survey-grade work.</p>
 <h2>Geoid height</h2><div class='grid' id='g-gh'></div><div class='out' id='o-gh'></div>
 <p class='note'>No geoid grid is built in. Enter N from your national model or GNSS receiver.</p>
+<h2>Local grid to PRS92 (4 parameters)</h2>
+<p class='note'>The method used for old surveys: enter at least 3 common points in both systems. The app finds the shift, scale and rotation by least squares. Points with a residual over 1 m should be left out.</p>
+<div class='tw'><table id='lttab'></table></div>
+<div class='row'><button class='btn' id='ltadd'>Add point</button><button class='btn' id='ltdel'>Remove last point</button><button class='btn' id='ltapp'>Convert my points list</button></div>
+<div class='out' id='o-lt'></div><p class='note' id='ltm'></p>
+<h2>Common point check</h2>
+<div class='grid' id='g-cp'></div><div class='out' id='o-cp'></div>
 <h2>2D Helmert on grid coordinates</h2><div class='grid' id='g-h2'></div><div class='out' id='o-h2'></div>
 </section>
 <section id='t-vc'>
@@ -243,6 +250,9 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <div class='row'><button class='btn' id='pbat'>Reduce and add to list</button></div>
 <div class='out' id='o-bat'></div>
 <p class='note'>Uses the station, backsight, instrument height and corrections from the Total station tab. Readings are single face.</p>
+<h2>Convert points to another coordinate system</h2>
+<div class='grid'><label>Points are now in<select id='cvf'></select></label><label>Zone of those points (only if that system finds the zone itself)<input id='cvz' type='number' value='3'></label></div>
+<div class='row'><button class='btn' id='cvb'>Convert to the system chosen at the top</button></div><p class='note' id='cvm'>Choose the new system at the top of the page first, then convert. The list changes in place.</p>
 <h2>Import and export point files</h2>
 <div class='grid'><label>Import column order<select id='impf'><option value='IENZ'>ID, E, N, Z</option><option value='INEZ'>ID, N, E, Z (PNEZD)</option><option value='ENZ'>E, N, Z (no ID)</option><option value='NEZ'>N, E, Z (no ID)</option></select></label></div>
 <label>Paste points from a total station, GNSS controller or spreadsheet (commas, spaces, tabs or semicolons)<textarea id='imp' rows='5'></textarea></label>
@@ -422,8 +432,8 @@ function drawTrav(){buildTable("ttab",["Leg","Azimuth °","Dist m","ΔE","ΔN","
 const tb=$("ttab").tBodies[0];legs.forEach((r,i)=>{const tr=tb.insertRow();tr.innerHTML=`<td>${i+1}</td><td>${tIn(r[0])}</td><td>${tIn(r[1])}</td><td></td><td></td><td></td><td></td>`;tr.querySelectorAll("input").forEach((inp,j)=>inp.oninput=()=>{legs[i][j]=parseFloat(inp.value);trav()})});trav()}
 function trav(){const tb=$("ttab").tBodies[0];let sE=0,sN=0,P=0;const d=legs.map(([a,l])=>{const dE=l*Math.sin(a*R),dN=l*Math.cos(a*R);sE+=dE;sN+=dN;P+=l;return[dE,dN,l]});
 let E=num("tE"),N=num("tN");d.forEach(([dE,dN,l],i)=>{const cE=-sE*l/P,cN=-sN*l/P;E+=dE+cE;N+=dN+cN;const c=tb.rows[i].cells;c[3].textContent=f(dE);c[4].textContent=f(dN);c[5].textContent=f(E);c[6].textContent=f(N)});
-const m=Math.hypot(sE,sN),ratio=m?P/m:Infinity,good=ratio>=5000;
-$("o-trav").innerHTML=line("Perimeter",f(P)+" m")+line("Misclosure ΔE / ΔN",f(sE,4)+" / "+f(sN,4)+" m")+line("Linear misclosure",f(m,4)+" m")+line("Relative precision",isFinite(ratio)?"1 : "+Math.round(ratio).toLocaleString("en"):"perfect closure",good?"ok":"warn")+line("Area (adjusted)",areaAdj(d,sE,sN,P))}
+const m=Math.hypot(sE,sN),ratio=m?P/m:Infinity,good=ratio>=(+$("tcl").value||5000);
+$("o-trav").innerHTML=line("Perimeter",f(P)+" m")+line("Misclosure ΔE / ΔN",f(sE,4)+" / "+f(sN,4)+" m")+line("Linear misclosure",f(m,4)+" m")+line("Relative precision",isFinite(ratio)?"1 : "+Math.round(ratio).toLocaleString("en"):"perfect closure",good?"ok":"warn")+line("Needed for this survey","1 : "+(+$("tcl").value).toLocaleString("en"),good?"ok":"warn")+line("Area (adjusted)",areaAdj(d,sE,sN,P))}
 function areaAdj(d,sE,sN,P){let E=0,N=0,pts=[[0,0]];d.forEach(([dE,dN,l])=>{E+=dE-sE*l/P;N+=dN-sN*l/P;pts.push([E,N])});let s=0;for(let i=0;i<pts.length-1;i++)s+=pts[i][0]*pts[i+1][1]-pts[i+1][0]*pts[i][1];const a=Math.abs(s)/2;return f(a,2)+" m² ("+f(a/1e4,4)+" ha)"}
 $("tadd").onclick=()=>{legs.push([0,0]);drawTrav()};$("tdel").onclick=()=>{if(legs.length>3){legs.pop();drawTrav()}};
 
@@ -505,7 +515,7 @@ const g=xyz2geo([num('xdx')+k*X-rz*Y+ry*Z,num('xdy')+rz*X+k*Y-rx*Z,num('xdz')-ry
 $('o-xf').innerHTML=line('Latitude',f(g.lat,8)+'°')+line('Longitude',f(g.lon,8)+'°')+line('Lat (DMS)',dms(g.lat))+line('Lon (DMS)',dms(g.lon))+line('Height',f(g.h)+' m');
 const N=num('gN');$('o-gh').innerHTML=line('H = h − N',f(num('gh')-N)+' m')+line('h = H + N',f(num('gH')+N)+' m');
 const th=num('hth')*R,m=1+num('hsc')*1e-6,e=num('hE'),n=num('hN');$('o-h2').innerHTML=line('E′',f(num('htE')+m*(e*Math.cos(th)-n*Math.sin(th))))+line('N′',f(num('htN')+m*(e*Math.sin(th)+n*Math.cos(th))))}
-$('xp').onchange=()=>{const P={ed:['intl','wgs84',-87,-98,-121,0,0,0,0],os:['airy','wgs84',446.448,-125.157,542.06,0.1502,0.247,0.8421,-20.4894],prs:['clarke','wgs84',-127.62,-67.24,-47.04,3.068,-4.903,-1.578,-1.06],lz:['clarke','wgs84',-133,-77,-51,0,0,0,0],lzm:['clarke','wgs84',-133,-79,-72,0,0,0,0]}[$('xp').value];if(P){$('xs').value=P[0];$('xt').value=P[1];['xdx','xdy','xdz','xrx','xry','xrz','xsc'].forEach((id,i)=>$(id).value=P[i+2])}xf()};
+$('xp').onchange=()=>{const P={ed:['intl','wgs84',-87,-98,-121,0,0,0,0],os:['airy','wgs84',446.448,-125.157,542.06,0.1502,0.247,0.8421,-20.4894],prs:['clarke','wgs84',-127.62195,-67.24478,-47.04305,3.06762,-4.90291,-1.5779,-1.06002],lz:['clarke','wgs84',-133,-77,-51,0,0,0,0],lzm:['clarke','wgs84',-133,-79,-72,0,0,0,0]}[$('xp').value];if(P){$('xs').value=P[0];$('xt').value=P[1];['xdx','xdy','xdz','xrx','xry','xrz','xsc'].forEach((id,i)=>$(id).value=P[i+2])}xf()};
 function vcurve(){const g1=num('vg1')/100,g2=num('vg2')/100,L=num('vL'),pi=num('vPI'),z0=num('vRL'),iv=num('vI');
 if(!(L>0)){$('o-vc').innerHTML=line('Result','Enter a positive curve length','warn');$('vtab').innerHTML='';return}
 const b=pi-L/2,e=pi+L/2,zb=z0-g1*L/2,A=(g2-g1)*100,el=x=>zb+g1*x+(g2-g1)/(2*L)*x*x,xt=g2!==g1?-g1*L/(g2-g1):-1;
@@ -528,10 +538,10 @@ $('o-bk').innerHTML=line('Points',bk.length)+line('Instrument height used',f(hi)
 $('bkadd').onclick=()=>{bk.push(['','','','','',0,0]);drawBk()};$('bkdel').onclick=()=>{if(bk.length>1){bk.pop();drawBk()}};
 $('bkx').onclick=()=>{$('bkcsv').value=['ID,HCR_L,HCR_R,ZA_L,ZA_R,SD,HT,MeanDir,MeanZ,HD,dH'].concat([...$('bktab').tBodies[0].rows].map((tr,i)=>bk[i].concat([...tr.cells].slice(7).map(c=>c.textContent)).join(','))).join('\n')};
 $('bki').onclick=()=>{const L=$('bkcsv').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=7&&!/^id$/i.test(a[0]));if(L.length){bk=L.map(a=>a.slice(0,7));drawBk()}};
-const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools();drawPh()};
+const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools();drawPh();drawLt()};
 const skip=new Set(['jn','jl','jt','bkcsv']),jobs=()=>{try{return JSON.parse(localStorage.getItem('fst-jobs')||'{}')}catch(e){return{}}},msg=t=>$('jm').textContent=t;
-const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch,photos}};
-const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;photos=s.photos||photos;all()};
+const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch,photos,lt}};
+const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;photos=s.photos||photos;lt=s.lt||lt;all()};
 function listJobs(){const n=Object.keys(jobs());$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
 $('jsave').onclick=()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{const j=jobs();j[n]=getState();localStorage.setItem('fst-jobs',JSON.stringify(j));listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving is not available here. Use the job text below.')}};
 $('jload').onclick=()=>{const n=$('jl').value,j=jobs()[n];if(j){setState(j);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')};
@@ -743,7 +753,7 @@ let r0='W';try{r0=localStorage.getItem('fst-role')||'W'}catch(e){}applyRole(r0);
 
 /* Philippine and other coordinate systems */
 const CL=[6378206.4,1/294.978698213898],WG=[6378137,1/298.257223563];
-const DT={wgs84:{n:'WGS84',e:WG,p:[0,0,0,0,0,0,0]},prs92:{n:'PRS92',e:CL,p:[-127.62,-67.24,-47.04,3.068,-4.903,-1.578,-1.06]},luzon:{n:'Luzon 1911',e:CL,p:[-133,-77,-51,0,0,0,0]},luzonm:{n:'Luzon 1911 (Mindanao)',e:CL,p:[-133,-79,-72,0,0,0,0]}};
+const DT={wgs84:{n:'WGS84',e:WG,p:[0,0,0,0,0,0,0]},prs92:{n:'PRS92',e:CL,p:[-127.62195,-67.24478,-47.04305,3.06762,-4.90291,-1.5779,-1.06002]},luzon:{n:'Luzon 1911',e:CL,p:[-133,-77,-51,0,0,0,0]},luzonm:{n:'Luzon 1911 (Mindanao)',e:CL,p:[-133,-79,-72,0,0,0,0]}};
 const ZN=['I','II','III','IV','V'],CMS=[117,119,121,123,125];
 const CRSL=[['wgs84','WGS84 latitude and longitude (GPS)','wgs84',null,'World'],['utm','WGS84 / UTM, zone found automatically','wgs84',{t:'utm'},'World'],['utm50','WGS84 / UTM zone 50N','wgs84',{t:'utm',z:50},'World'],['utm51','WGS84 / UTM zone 51N','wgs84',{t:'utm',z:51},'World'],['utm52','WGS84 / UTM zone 52N','wgs84',{t:'utm',z:52},'World'],
 ['prs92g','PRS92 latitude and longitude','prs92',null,'Philippines: PRS92 (current standard)'],['ptm','PRS92 / Philippines zone, found automatically','prs92',{t:'ptm'},'Philippines: PRS92 (current standard)'],
@@ -785,11 +795,36 @@ const qbr=(az,sec)=>{az=norm(az);const q4=Math.round(az*3600);if(q4%324000===0)r
 function qbc(e){let az=num('qaz');if(e&&e.target.id==='qbt'){const m=$('qbt').value.toUpperCase().match(/^\s*([NS])\.?\s*([\d.\s°'′″"-]+?)\s*([EW])\.?\s*$/);if(m){const t=pas(m[2]);az=m[1]==='N'?(m[3]==='E'?t:360-t):(m[3]==='E'?180-t:180+t);$('qaz').value=+az.toFixed(6)}}else if(isFinite(az))$('qbt').value=qbr(az);
 $('o-qb').innerHTML=isFinite(az)?line('Azimuth',dms(norm(az)))+line('Quadrant bearing (minutes)',qbr(az))+line('Quadrant bearing (seconds)',qbr(az,true))+line('Back bearing',qbr(norm(az+180))):line('Result','Check the bearing','warn')}
 ['qaz','qbt'].forEach(i=>$(i).addEventListener('input',qbc));
-$('tdb').onclick=()=>{const lot=$('tdl').value.trim()||'___',loc=$('tdo').value.trim()||'___',tie=$('tdt').value.trim()||'___';let s='A parcel of land, Lot '+lot+', situated in '+loc+'.\n\nBeginning at a point marked "1" on plan, being '+tie+';\n\n';
+$('tdb').onclick=()=>{const lot=$('tdl').value.trim()||'___',loc=$('tdo').value.trim()||'___',tie0=$('tdt').value.trim()||'___';const be=parseFloat($('tdme').value),bn=parseFloat($('tdmn').value);let tie=tie0;if(isFinite(be)&&isFinite(bn)){const dE=num('tE')-be,dN=num('tN')-bn;tie=qbr(norm(Math.atan2(dE,dN)/R))+', '+Math.hypot(dE,dN).toFixed(2)+' m. from '+($('tdm').value.trim()||'the BLLM')}let s='A parcel of land, Lot '+lot+', situated in '+loc+'.\n\nBeginning at a point marked "1" on plan, being '+tie+';\n\n';
 let sE=0,sN=0,P=0;const dd=legs.map(([a,l])=>{const dE=l*Math.sin(a*R),dN=l*Math.cos(a*R);sE+=dE;sN+=dN;P+=l;return[dE,dN,l]});
 legs.forEach(([az,d],i)=>{s+='thence '+qbr(az)+', '+(+d).toFixed(2)+' meters to '+(i===legs.length-1?'point 1, the point of beginning':'point '+(i+2))+';\n'});
 s+='\ncontaining an area of '+areaAdj(dd,sE,sN,P)+', more or less.';$('tdx').value=s};
 skip.add('tdx');qbc();crsNote();
+
+/* Survey type, BLLM tie, converting points, local transformation */
+$('tcl').addEventListener('change',trav);
+function c2w(c,e,n,zin,hs){let cm,k,fn=0;if(c.pr.t==='utm'){const z=c.pr.z||zin;cm=(z-1)*6-177;k=.9996;fn=hs==='S'?1e7:0}else{const i=Math.round(c.pr.z||zin)-1;cm=CMS[i];k=.99995}if(!isFinite(cm))return null;const g=tmInv(e,n,c.d.e,k,cm,5e5,fn);return toWgs(g.lat,g.lon,0,c.d)}
+const mkc=id=>{const c=CRSL.find(x=>x[0]===id);let dk=c[2];if(dk==='luzon'&&$('lzr').value==='M')dk='luzonm';return{id,name:c[1],dk,d:DT[dk],pr:c[3]}};
+CRSL.filter(c=>c[3]&&c[3].t!=='local').forEach(c=>{const o=document.createElement('option');o.value=c[0];o.textContent=c[1];$('cvf').appendChild(o)});
+let lastCrs=crsSel.value;$('cvf').value=CRSL.some(x=>x[0]===lastCrs&&x[3]&&x[3].t!=='local')?lastCrs:'ptm';
+crsSel.addEventListener('change',()=>{if(CRSL.some(x=>x[0]===lastCrs&&x[3]&&x[3].t!=='local'))$('cvf').value=lastCrs;lastCrs=crsSel.value});
+$('cvb').onclick=()=>{const c1=mkc($('cvf').value),c2=cur(),zin=num('cvz');if(!c2.pr||c2.pr.t==='local'){$('cvm').textContent='Choose a Philippines zone or UTM system at the top first.';return}
+let n=0,bad=0;$('pts').value=$('pts').value.split(/\r?\n/).map(l=>{const a=l.split(',').map(s=>s.trim());if(a.length<3||!isFinite(parseFloat(a[1]))||!isFinite(parseFloat(a[2])))return l;const w=c2w(c1,+a[1],+a[2],zin,'N');if(!w){bad++;return l}const r=projFwd(w[0],w[1],0);n++;return[a[0],r.x.toFixed(3),r.y.toFixed(3)].concat(a.slice(3)).join(',')}).join('\n');
+pl();$('cvm').textContent=n+' points converted from '+c1.name+' to '+c2.name+'.'+(bad?' '+bad+' could not be converted. Check the zone.':'')+' The list now holds the new coordinates.';$('cvf').value=c2.id;lastCrs=c2.id};
+let lt=[[1000,1000,501000,1601000],[1200,1050,501200,1601050],[1150,1250,501150,1601250],[980,1180,500980,1601180]],ltf=null;
+function drawLt(){itab('lttab',['Local E','Local N','PRS92 E','PRS92 N','Residual m'],lt,['number','number','number','number'],1,ltc)}
+function ltc(){const n=lt.length,tb=$('lttab').tBodies[0];if(n<2){$('o-lt').innerHTML=line('Result','Add at least 2 common points','warn');return}
+const mean=j=>lt.reduce((s,r)=>s+(+r[j]||0),0)/n,aE=mean(0),aN=mean(1),kE=mean(2),kN=mean(3);let re=0,im=0,dn=0;
+lt.forEach(r=>{const x=r[0]-aE,y=r[1]-aN,u=r[2]-kE,v=r[3]-kN;re+=x*u+y*v;im+=x*v-y*u;dn+=x*x+y*y});
+const mr=re/dn,mi=im/dn,s1=kE-(mr*aE-mi*aN),s2=kN-(mr*aN+mi*aE);let ss=0,mx=0;
+lt.forEach((r,i)=>{const vE=r[2]-(s1+mr*r[0]-mi*r[1]),vN=r[3]-(s2+mr*r[1]+mi*r[0]),d=Math.hypot(vE,vN);ss+=d*d;mx=Math.max(mx,d);tb.rows[i].cells[4].textContent=f(d,3)+(d>1?' leave out':'')});
+ltf={mr,mi,s1,s2};$('o-lt').innerHTML=line('Scale',f(Math.hypot(mr,mi),8))+line('Rotation',dms(Math.atan2(mi,mr)/R))+line('Shift E / N',f(s1,3)+' / '+f(s2,3)+' m')+line('RMS residual',n>2?f(Math.sqrt(ss/(2*n-4)),3)+' m':'needs 3 or more points')+line('Largest residual',f(mx,3)+' m',mx>1?'warn':'ok')}
+$('ltadd').onclick=()=>{lt.push([0,0,0,0]);drawLt()};$('ltdel').onclick=()=>{if(lt.length>2){lt.pop();drawLt()}};
+$('ltapp').onclick=()=>{if(!ltf){$('ltm').textContent='Add at least 2 common points first.';return}let n=0;$('pts').value=$('pts').value.split(/\r?\n/).map(l=>{const a=l.split(',').map(s=>s.trim());if(a.length<3||!isFinite(parseFloat(a[1]))||!isFinite(parseFloat(a[2])))return l;const e=+a[1],nn=+a[2];n++;return[a[0],(ltf.s1+ltf.mr*e-ltf.mi*nn).toFixed(3),(ltf.s2+ltf.mi*e+ltf.mr*nn).toFixed(3)].concat(a.slice(3)).join(',')}).join('\n');pl();$('ltm').textContent=n+' points converted. Check them against a known point before using them.'};
+mkf('g-cp',[['cpe1','Theoretical E (m)',500100],['cpn1','Theoretical N (m)',1600100],['cpe2','Observed E (m)',500100.04],['cpn2','Observed N (m)',1600099.97]]);
+function cpc(){const dE=num('cpe2')-num('cpe1'),dN=num('cpn2')-num('cpn1'),d=Math.hypot(dE,dN),lim=+($('cpt')?$('cpt').value:0.1)||0.1,ok=d<=lim;$('o-cp').innerHTML=line('Difference E / N',f(dE,3)+' / '+f(dN,3)+' m')+line('Distance',f(d,3)+' m')+line('DENR common point limit ('+Math.round(lim*100)+' cm)',ok?'Within the limit':'More than '+Math.round(lim*100)+' cm',ok?'ok':'warn')}
+$('g-cp').insertAdjacentHTML('beforeend',"<label>Land use<select id='cpt'><option value='0.10'>Residential (10 cm)</option><option value='0.30'>Agricultural (30 cm)</option></select></label>");$('cpt').addEventListener('change',cpc);
+['cpe1','cpn1','cpe2','cpn2'].forEach(i=>$(i).addEventListener('input',cpc));cpc();
 
 /* Wire up */
 ["lat","lon","ue","un","uz","uh"].forEach(i=>$(i).addEventListener("input",coord));
