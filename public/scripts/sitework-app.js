@@ -1,4 +1,4 @@
-
+(async function siteworkAppBootstrap(){\nawait SiteworkStorage.init();\n
 const $=id=>document.getElementById(id),R=Math.PI/180,num=id=>parseFloat($(id).value);
 const {dms,norm}=window.SiteworkGeo;
 const f=(v,d=3)=>isFinite(v)?v.toFixed(d):"–";
@@ -145,15 +145,17 @@ $('bkadd').onclick=()=>{bk.push(['','','','','',0,0]);drawBk()};$('bkdel').oncli
 $('bkx').onclick=()=>{$('bkcsv').value=['ID,HCR_L,HCR_R,ZA_L,ZA_R,SD,HT,MeanDir,MeanZ,HD,dH'].concat([...$('bktab').tBodies[0].rows].map((tr,i)=>bk[i].concat([...tr.cells].slice(7).map(c=>c.textContent)).join(','))).join('\n')};
 $('bki').onclick=()=>{const L=$('bkcsv').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=7&&!/^id$/i.test(a[0]));if(L.length){bk=L.map(a=>a.slice(0,7));drawBk()}};
 const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools();drawPh();drawLt()};
-const skip=new Set(['jn','jl','jt','bkcsv']),jobs=()=>{try{return JSON.parse(localStorage.getItem('fst-jobs')||'{}')}catch(e){return{}}},msg=t=>$('jm').textContent=t;
+const skip=new Set(['jn','jl','jt','bkcsv','jbackupdata']),jobCache={},jobs=()=>jobCache,msg=t=>$('jm').textContent=t;
 const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch,photos,lt}};
 const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;photos=s.photos||photos;lt=s.lt||lt;all()};
-function listJobs(){const n=Object.keys(jobs());$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
-$('jsave').onclick=()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{const j=jobs();j[n]=getState();localStorage.setItem('fst-jobs',JSON.stringify(j));listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving is not available here. Use the job text below.')}};
-$('jload').onclick=()=>{const n=$('jl').value,j=jobs()[n];if(j){setState(j);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')};
-$('jdel').onclick=()=>{const n=$('jl').value,j=jobs();if(n in j){delete j[n];try{localStorage.setItem('fst-jobs',JSON.stringify(j))}catch(e){}listJobs();msg('Deleted “'+n+'”.')}};
+async function listJobs(){const records=await SiteworkStorage.listJobs();Object.keys(jobCache).forEach(k=>delete jobCache[k]);records.forEach(r=>{jobCache[r.name]=true});const n=Object.keys(jobCache);$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
+$('jsave').onclick=async()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{await SiteworkStorage.saveJob(n,getState());await listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving failed. Export a backup and check available device storage.')}};
+$('jload').onclick=async()=>{const n=$('jl').value;try{const state=await SiteworkStorage.loadJob(n);if(state){setState(state);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')}catch(e){msg('Could not load that job.')}};
+$('jdel').onclick=async()=>{const n=$('jl').value;if(n){try{await SiteworkStorage.deleteJob(n);await listJobs();msg('Deleted “'+n+'”.')}catch(e){msg('Could not delete that job.')}}};
 $('jshow').onclick=()=>{$('jt').value=JSON.stringify(getState())};
 $('jfrom').onclick=()=>{try{setState(JSON.parse($('jt').value));msg('Loaded from text.')}catch(e){msg('Could not read that job text.')}};
+$('jbackup').onclick=async()=>{try{$('jbackupdata').value=JSON.stringify(await SiteworkStorage.exportBackup());msg('Full backup created. Copy or save the backup text somewhere safe.')}catch(e){msg('Could not create the backup.')}};
+$('jrestore').onclick=async()=>{try{const count=await SiteworkStorage.restoreBackup(JSON.parse($('jbackupdata').value));await listJobs();msg('Restored '+count+' jobs and settings from backup.');}catch(e){msg(e.message||'Could not restore this backup.')}};
 ['xs','xt','xla','xlo','xh','xdx','xdy','xdz','xrx','xry','xrz','xsc','gh','gN','gH','hE','hN','htE','htN','hth','hsc'].forEach(i=>$(i).addEventListener('input',xf));
 ['vg1','vg2','vL','vPI','vRL','vI'].forEach(i=>$(i).addEventListener('input',vcurve));
 $('hi').addEventListener('input',bkc);
@@ -166,9 +168,9 @@ async function verifyKey(k){try{const [p,s]=k.split('.');const key=await crypto.
 const gate=()=>{document.querySelectorAll('.lockmsg').forEach(e=>e.style.display=pro?'none':'block');if(pro)rbuild();else $('rpt').innerHTML=''};
 async function activate(k,quiet){k=k.replace(/\s+/g,'');if(!(window.crypto&&crypto.subtle)){if(!quiet)$('lm').textContent='Licence check is not available in this browser.';return}
 const d=k?await verifyKey(k):null;pro=!!d&&!d.expired;const pl=d&&d.plan==='team'?'Team':'Pro';$('lm').textContent=pro?pl+' active'+(d.name?' for '+d.name:'')+(d.seats?' (up to '+d.seats+' users)':'')+(d.exp?' until '+d.exp:' (no expiry)'):(d&&d.expired?'This licence expired on '+d.exp+'. Renew it on the Sitework website.':(quiet?'Free version':'That key is not valid.'));
-if(pro){try{localStorage.setItem('fst-lic',k)}catch(e){}}gate()}
+if(pro){try{SiteworkStorage.setItem('fst-lic',k)}catch(e){}}gate()}
 $('lact').onclick=()=>activate($('lk').value);
-$('ldeact').onclick=()=>{pro=false;try{localStorage.removeItem('fst-lic')}catch(e){}$('lk').value='';$('lm').textContent='Free version';gate()};
+$('ldeact').onclick=()=>{pro=false;try{SiteworkStorage.removeItem('fst-lic')}catch(e){}$('lk').value='';$('lm').textContent='Free version';gate()};
 const _js=$('jsave').onclick;$('jsave').onclick=()=>{if(!pro&&Object.keys(jobs()).length>=3&&!($('jn').value.trim() in jobs())){msg('The free version keeps 3 jobs. Pro is $69 a year for unlimited jobs. See the licence section below.');return}_js()};
 const getPts=()=>$('pts').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=3&&isFinite(parseFloat(a[1]))&&isFinite(parseFloat(a[2])));
 const addPts=a=>{if(a.length)$('pts').value=($('pts').value.trim()?$('pts').value.trim()+'\n':'')+a.join('\n');pl()};
@@ -195,7 +197,7 @@ RS.forEach(([n,o,tb],i)=>{if(!$('rk'+i).checked||!$(o).textContent.trim())return
 $('rbuild').onclick=rbuild;
 if(location.protocol==='file:'||matchMedia('(display-mode: standalone)').matches)$('rprint').style.display='';$('rprint').onclick=()=>{try{window.print()}catch(e){}};
 const _jl=$('jload').onclick,_jf=$('jfrom').onclick;$('jload').onclick=()=>{_jl();pl()};$('jfrom').onclick=()=>{_jf();pl()};
-pl();try{const k=localStorage.getItem('fst-lic');if(k)activate(k,true)}catch(e){}
+pl();try{const k=SiteworkStorage.getItem('fst-lic');if(k)activate(k,true)}catch(e){}
 
 /* GPS and compass */
 let gw=null,gp=null,gtrk=[],gh=null,gavg=null,gres=null,gn=0,graf=0,gsig='';
@@ -440,3 +442,4 @@ $('g-cp').insertAdjacentHTML('beforeend',"<label>Land use<select id='cpt'><optio
 ["lRL","lEnd","lK","lC"].forEach(i=>$(i).addEventListener("input",lev));
 all();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+\n})();\n
