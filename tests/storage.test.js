@@ -1,0 +1,137 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createStorage } = require("../public/scripts/storage.js");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const { Script } = require("node:vm");
+
+function memoryAdapter() {
+  const stores = new Map(["jobs", "photos", "settings", "meta"].map(name => [name, new Map()]));
+  const keyFor = (store, value) => store === "jobs" ? value.name : store === "photos" ? value.id : value.key;
+  const copy = value => value === undefined ? undefined : structuredClone(value);
+  return {
+    stores,
+    async get(store, key) { return copy(stores.get(store).get(key)); },
+    async getAll(store) { return [...stores.get(store).values()].map(copy); },
+    async put(store, value) { stores.get(store).set(keyFor(store, value), copy(value)); },
+    async delete(store, key) { stores.get(store).delete(key); },
+    async clear(store) { stores.get(store).clear(); }
+  };
+}
+
+function legacyStorage(values) {
+  const data = new Map(Object.entries(values));
+  return {
+    getItem(key) { return data.has(key) ? data.get(key) : null; },
+    setItem(key, value) { data.set(key, String(value)); },
+    removeItem(key) { data.delete(key); },
+    has(key) { return data.has(key); }
+  };
+}
+
+const PHOTO = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+const LOGO = "data:image/png;base64,iVBORw0KGgo=";
+
+test("application and storage scripts parse without syntax errors", () => {
+  const app = readFileSync(path.join(__dirname, "../public/scripts/sitework-app.js"), "utf8");
+  const storage = readFileSync(path.join(__dirname, "../public/scripts/storage.js"), "utf8");
+  assert.doesNotThrow(() => new Script(app));
+  assert.doesNotThrow(() => new Script(storage));
+});
+
+test("migrates legacy jobs, photos and settings once", async () => {
+  const adapter = memoryAdapter();
+  const legacy = legacyStorage({
+    "fst-jobs": JSON.stringify({
+      "Old field job": { F: { jn: "Old field job" }, photos: [{ d: PHOTO, c: "North boundary" }] }
+    }),
+    "fst-role": "S",
+    "fst-brand": JSON.stringify({ co: "Sitework Surveys", ct: "office@example.test", lg: LOGO })
+  });
+  const storage = createStorage(adapter, legacy);
+
+  await storage.init();
+
+  assert.equal(legacy.has("fst-jobs"), false);
+  assert.equal(legacy.has("fst-role"), false);
+  assert.equal(storage.getItem("fst-role"), "S");
+  const brand = JSON.parse(storage.getItem("fst-brand"));
+  assert.equal(brand.co, "Sitework Surveys");
+  assert.equal(brand.lg, LOGO);
+
+  const storedJob = await adapter.get("jobs", "Old field job");
+  assert.deepEqual(storedJob.state.photos, []);
+  assert.equal(storedJob.photoIds.length, 1);
+  const storedPhoto = await adapter.get("photos", storedJob.photoIds[0].id);
+  assert.ok(storedPhoto.blob instanceof Blob);
+  assert.equal(storedPhoto.blob.type, "image/jpeg");
+
+  const loaded = await storage.loadJob("Old field job");
+  assert.equal(loaded.photos[0].d, PHOTO);
+  assert.equal(loaded.photos[0].c, "North boundary");
+
+  await storage.init();
+  assert.equal((await storage.listJobs()).length, 1);
+});
+
+test("saves photos as blobs and removes old blobs when a job is replaced", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+
+  await storage.saveJob("Site A", { F: {}, photos: [{ d: PHOTO, c: "Before" }] });
+  const first = await adapter.get("jobs", "Site A");
+  assert.equal((await adapter.getAll("photos")).length, 1);
+  assert.deepEqual(first.state.photos, []);
+
+  await storage.saveJob("Site A", { F: { note: "updated" }, photos: [{ d: PHOTO, c: "After" }] });
+  const second = await adapter.get("jobs", "Site A");
+  assert.equal((await adapter.getAll("photos")).length, 1);
+  assert.notEqual(first.photoIds[0].id, second.photoIds[0].id);
+  assert.equal((await storage.loadJob("Site A")).photos[0].c, "After");
+});
+
+test("exports and restores a complete backup with jobs, settings and photos", async () => {
+  const sourceAdapter = memoryAdapter();
+  const source = createStorage(sourceAdapter, null);
+  await source.init();
+  await source.saveJob("Bridge survey", { F: { crs: "ptm" }, photos: [{ d: PHOTO, c: "Pier 1" }] });
+  await source.setItem("fst-role", "S");
+  await source.setItem("fst-brand", JSON.stringify({ co: "Sitework", lg: LOGO }));
+
+  const backup = await source.exportBackup();
+  assert.equal(backup.format, "sitework-backup");
+  assert.equal(backup.version, 1);
+  assert.equal(backup.jobs.length, 1);
+  assert.equal(backup.jobs[0].state.photos[0].d, PHOTO);
+
+  const targetAdapter = memoryAdapter();
+  const target = createStorage(targetAdapter, null);
+  await target.init();
+  await target.saveJob("Replace me", { F: {}, photos: [] });
+  const restoredCount = await target.restoreBackup(backup);
+
+  assert.equal(restoredCount, 1);
+  assert.equal((await target.listJobs()).length, 1);
+  assert.equal((await target.loadJob("Bridge survey")).photos[0].c, "Pier 1");
+  assert.equal(target.getItem("fst-role"), "S");
+  assert.equal(JSON.parse(target.getItem("fst-brand")).lg, LOGO);
+  assert.equal(await target.loadJob("Replace me"), null);
+});
+
+test("rejects unsupported or malformed backups without clearing existing data", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  await storage.saveJob("Keep me", { F: {}, photos: [] });
+
+  await assert.rejects(
+    storage.restoreBackup({ format: "other", version: 1, jobs: [], settings: {} }),
+    /supported Sitework backup/
+  );
+  await assert.rejects(
+    storage.restoreBackup({ format: "sitework-backup", version: 1, jobs: [{ name: "", state: {} }], settings: {} }),
+    /invalid job/
+  );
+  assert.ok(await storage.loadJob("Keep me"));
+});
