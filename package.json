@@ -5,15 +5,40 @@
   "main": "main.js",
   "author": "Your name",
   "license": "MIT",
-  "scripts": { "start": "electron .", "dist": "electron-builder --publish never" },
-  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.0.0" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test",
+    "desktop": "npm run build && electron .",
+    "start": "npm run desktop",
+    "dist": "npm run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "vite": "^6.0.0"
+  },
   "build": {
-    "appId": "com.example.sitework",
+    "appId": "com.sitework.app",
     "productName": "Sitework",
-    "files": ["main.js", "index.html", "build/icon.png"],
-    "directories": { "output": "dist" },
-    "win": { "target": "portable" },
-    "mac": { "target": "dmg", "category": "public.app-category.utilities" },
-    "linux": { "target": "AppImage", "category": "Utility" }
+    "files": [
+      "main.js",
+      "dist/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "portable"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.utilities"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    }
   }
 }
