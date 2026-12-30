@@ -1,6 +1,6 @@
 
 const $=id=>document.getElementById(id),R=Math.PI/180,num=id=>parseFloat($(id).value);
-const {dms,norm,toUTM,fromUTM}=window.SiteworkGeo;
+const {dms,norm}=window.SiteworkGeo;
 const f=(v,d=3)=>isFinite(v)?v.toFixed(d):"–";
 const line=(a,b,c)=>`<div><span>${a}</span><b${c?` class="${c}"`:""}>${b}</b></div>`;
 
@@ -12,13 +12,6 @@ const h0=location.hash.slice(1)||"home";show($("t-"+h0)?"t-"+h0:"t-home");
 
 /* UTM (WGS84) */
 const A=6378137,F=1/298.257223563,E2=F*(2-F),EP=E2/(1-E2),K0=.9996;
-function coord(){
-const u=toUTM(num("lat"),num("lon")),k=(1-0)*0;
-const cm=(u.z-1)*6-177,lon=num("lon"),lat=num("lat");
-const g=Math.sin(lat*R)*(lon-cm)*R,sf=K0*(1+((lon-cm)*R*Math.cos(lat*R))**2*(1+EP*Math.cos(lat*R)**2)/2);
-$("o-fwd").innerHTML=line("Zone",u.z+u.h)+line("Easting",f(u.x)+" m")+line("Northing",f(u.y)+" m")+line("Grid convergence",dms(g/R))+line("Point scale factor",sf.toFixed(7));
-const r=fromUTM(num("ue"),num("un"),num("uz"),$("uh").value);
-$("o-inv").innerHTML=line("Latitude",f(r.lat,8)+"°")+line("Longitude",f(r.lon,8)+"°")+line("Lat (DMS)",dms(r.lat))+line("Lon (DMS)",dms(r.lon))}
 function ang(ev){let d;if(ev&&ev.target.id==="dms"){const m=$("dms").value.match(/-?\d+(\.\d+)?/g)||[];const sg=$("dms").value.trim().startsWith("-")?-1:1;d=sg*(Math.abs(+m[0]||0)+(+m[1]||0)/60+(+m[2]||0)/3600);$("dd").value=d.toFixed(8).replace(/\.?0+$/,"")}else{d=num("dd");if(!ev||ev.target.id==="dd")$("dms").value=dms(d)}
 $("o-ang").innerHTML=line("Decimal",f(d,8)+"°")+line("DMS",dms(d))+line("Radians",f(d*R,8))+line("Gradians",f(d*400/360,5))}
 
