@@ -50,7 +50,7 @@ npm run dist
 
 ## Project foundation
 
-The current Sitework interface and its existing calculation workflows are retained. Pure geospatial helpers are in `public/scripts/geo.js` and are shared by the app and Node's built-in test runner. The remaining application logic is kept in `public/scripts/sitework-app.js while it is incrementally decomposed into feature modules.
+The current Sitework interface and its existing calculation workflows are retained. Pure geospatial helpers are in `public/scripts/geo.js` and are shared by the app and Node's built-in test runner. The remaining application logic is kept in `public/scripts/sitework-app.js` while it is incrementally decomposed into feature modules.
 
 The Vite build outputs the web app to `dist/`. PWA assets are copied into the production output, and Electron loads that same output so web and desktop use one build artifact.
 
