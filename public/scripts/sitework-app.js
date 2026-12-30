@@ -1,4 +1,6 @@
-(async function siteworkAppBootstrap(){\nawait SiteworkStorage.init();\n
+(async function siteworkAppBootstrap(){
+await SiteworkStorage.init();
+
 const $=id=>document.getElementById(id),R=Math.PI/180,num=id=>parseFloat($(id).value);
 const {dms,norm}=window.SiteworkGeo;
 const f=(v,d=3)=>isFinite(v)?v.toFixed(d):"–";
@@ -442,4 +444,5 @@ $('g-cp').insertAdjacentHTML('beforeend',"<label>Land use<select id='cpt'><optio
 ["lRL","lEnd","lK","lC"].forEach(i=>$(i).addEventListener("input",lev));
 all();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-\n})();\n
+ 
+})();
