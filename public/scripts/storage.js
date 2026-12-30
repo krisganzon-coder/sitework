@@ -1,0 +1,289 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.SiteworkStorage = api.createIndexedDbStorage(root.indexedDB, root.localStorage);
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const DB_NAME = "sitework-local";
+  const DB_VERSION = 1;
+  const STORES = ["jobs", "photos", "settings", "meta"];
+  const SETTING_KEYS = ["fst-lic", "fst-brand", "fst-role", "fst-big", "fst-crs"];
+
+  function makeId() {
+    return typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : "photo-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  }
+
+  function dataUrlToBlob(value) {
+    const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value || "");
+    if (!match) throw new Error("Invalid image data URL.");
+    const type = match[1] || "application/octet-stream";
+    const bytes = match[2]
+      ? Uint8Array.from(atob(match[3]), function (c) { return c.charCodeAt(0); })
+      : new TextEncoder().encode(decodeURIComponent(match[3]));
+    return new Blob([bytes], { type: type });
+  }
+
+  async function blobToDataUrl(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    const type = blob.type || "application/octet-stream";
+    return "data:" + type + ";base64," + btoa(binary);
+  }
+
+  function clone(value) {
+    return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
+
+  function createStorage(adapter, legacyStorage) {
+    if (!adapter) throw new Error("A storage adapter is required.");
+    const settingsCache = Object.create(null);
+    let ready = false;
+
+    async function putPhoto(dataUrl, id) {
+      const blob = dataUrlToBlob(dataUrl);
+      const photoId = id || makeId();
+      await adapter.put("photos", { id: photoId, blob: blob, type: blob.type });
+      return photoId;
+    }
+
+    async function readPhoto(id) {
+      const record = await adapter.get("photos", id);
+      return record && record.blob ? blobToDataUrl(record.blob) : "";
+    }
+
+    async function saveJob(name, state) {
+      const cleanName = String(name || "").trim();
+      if (!cleanName) throw new Error("A job name is required.");
+      const previous = await adapter.get("jobs", cleanName);
+      const snapshot = clone(state || {});
+      const photoIds = [];
+      const photos = Array.isArray(snapshot.photos) ? snapshot.photos : [];
+      for (const photo of photos) {
+        if (photo && typeof photo.d === "string" && photo.d.startsWith("data:")) {
+          photoIds.push(await putPhoto(photo.d));
+        } else if (photo && photo.id) {
+          photoIds.push(photo.id);
+        }
+      }
+      snapshot.photos = [];
+      const record = {
+        name: cleanName,
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        state: snapshot,
+        photoIds: photoIds
+      };
+      await adapter.put("jobs", record);
+      for (const oldId of (previous && previous.photoIds) || []) {
+        if (!photoIds.includes(oldId)) await adapter.delete("photos", oldId);
+      }
+      return record;
+    }
+
+    async function loadJob(name) {
+      const record = await adapter.get("jobs", name);
+      if (!record) return null;
+      const state = clone(record.state || {});
+      state.photos = [];
+      for (const id of record.photoIds || []) {
+        const data = await readPhoto(id);
+        if (data) state.photos.push({ d: data, c: "" });
+      }
+      return state;
+    }
+
+    async function deleteJob(name) {
+      const record = await adapter.get("jobs", name);
+      if (!record) return false;
+      await adapter.delete("jobs", name);
+      for (const id of record.photoIds || []) await adapter.delete("photos", id);
+      return true;
+    }
+
+    async function listJobs() {
+      const records = await adapter.getAll("jobs");
+      return records.sort(function (a, b) {
+        return String(a.name).localeCompare(String(b.name));
+      });
+    }
+
+    async function getSettingValue(key) {
+      const record = await adapter.get("settings", key);
+      if (!record) return null;
+      if (key === "fst-brand" && record.photoId) {
+        const brand = clone(record.value || {});
+        brand.lg = await readPhoto(record.photoId);
+        return JSON.stringify(brand);
+      }
+      return typeof record.value === "string" ? record.value : JSON.stringify(record.value);
+    }
+
+    async function setItem(key, value) {
+      const text = String(value);
+      settingsCache[key] = text;
+      if (key === "fst-brand") {
+        let brand = {};
+        try { brand = JSON.parse(text) || {}; } catch (e) { brand = {}; }
+        let photoId = null;
+        if (brand.lg && brand.lg.startsWith("data:")) photoId = await putPhoto(brand.lg);
+        delete brand.lg;
+        await adapter.put("settings", { key: key, value: brand, photoId: photoId });
+      } else {
+        await adapter.put("settings", { key: key, value: text });
+      }
+      return text;
+    }
+
+    function getItem(key) {
+      return Object.prototype.hasOwnProperty.call(settingsCache, key) ? settingsCache[key] : null;
+    }
+
+    async function removeItem(key) {
+      delete settingsCache[key];
+      const record = await adapter.get("settings", key);
+      if (record && record.photoId) await adapter.delete("photos", record.photoId);
+      await adapter.delete("settings", key);
+    }
+
+    async function init() {
+      const records = await adapter.getAll("settings");
+      for (const record of records) {
+        settingsCache[record.key] = await getSettingValue(record.key);
+      }
+
+      if (legacyStorage && !(await adapter.get("meta", "legacy-migration-v1"))) {
+        const oldJobsText = legacyStorage.getItem("fst-jobs");
+        if (oldJobsText) {
+          let oldJobs = {};
+          try { oldJobs = JSON.parse(oldJobsText) || {}; } catch (e) { oldJobs = {}; }
+          for (const name of Object.keys(oldJobs)) {
+            if (!(await adapter.get("jobs", name))) await saveJob(name, oldJobs[name]);
+          }
+        }
+        for (const key of SETTING_KEYS) {
+          const oldValue = legacyStorage.getItem(key);
+          if (oldValue !== null && !(await adapter.get("settings", key))) await setItem(key, oldValue);
+        }
+        await adapter.put("meta", { key: "legacy-migration-v1", value: true });
+        legacyStorage.removeItem("fst-jobs");
+        for (const key of SETTING_KEYS) legacyStorage.removeItem(key);
+      }
+      ready = true;
+      return true;
+    }
+
+    async function exportBackup() {
+      if (!ready) throw new Error("Storage has not been initialized.");
+      const records = await listJobs();
+      const jobs = [];
+      for (const record of records) {
+        jobs.push({ name: record.name, state: await loadJob(record.name) });
+      }
+      const settings = {};
+      for (const key of SETTING_KEYS) {
+        const value = getItem(key);
+        if (value !== null) settings[key] = value;
+      }
+      return {
+        format: "sitework-backup",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        jobs: jobs,
+        settings: settings
+      };
+    }
+
+    async function restoreBackup(backup) {
+      if (!backup || backup.format !== "sitework-backup" || backup.version !== 1 ||
+          !Array.isArray(backup.jobs) || !backup.settings || typeof backup.settings !== "object") {
+        throw new Error("This is not a supported Sitework backup.");
+      }
+      for (const job of backup.jobs) {
+        if (!job || typeof job.name !== "string" || !job.name.trim() || !job.state || typeof job.state !== "object") {
+          throw new Error("The backup contains an invalid job.");
+        }
+      }
+      for (const store of STORES) await adapter.clear(store);
+      Object.keys(settingsCache).forEach(function (key) { delete settingsCache[key]; });
+      for (const job of backup.jobs) await saveJob(job.name, job.state);
+      for (const key of Object.keys(backup.settings)) {
+        if (SETTING_KEYS.includes(key)) await setItem(key, backup.settings[key]);
+      }
+      await adapter.put("meta", { key: "legacy-migration-v1", value: true });
+      return backup.jobs.length;
+    }
+
+    return {
+      init: init,
+      saveJob: saveJob,
+      loadJob: loadJob,
+      deleteJob: deleteJob,
+      listJobs: listJobs,
+      getItem: getItem,
+      setItem: setItem,
+      removeItem: removeItem,
+      exportBackup: exportBackup,
+      restoreBackup: restoreBackup,
+      _ready: function () { return ready; }
+    };
+  }
+
+  function createIndexedDbStorage(indexedDB, legacyStorage) {
+    if (!indexedDB) {
+      return createStorage({
+        get: async function () { return null; },
+        getAll: async function () { return []; },
+        put: async function () { throw new Error("IndexedDB is unavailable."); },
+        delete: async function () {},
+        clear: async function () {}
+      }, null);
+    }
+
+    let dbPromise;
+    function openDb() {
+      if (!dbPromise) {
+        dbPromise = new Promise(function (resolve, reject) {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = function () {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("jobs")) db.createObjectStore("jobs", { keyPath: "name" });
+            if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
+            if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
+            if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
+          };
+          request.onsuccess = function () { resolve(request.result); };
+          request.onerror = function () { reject(request.error); };
+        });
+      }
+      return dbPromise;
+    }
+
+    async function request(store, mode, action) {
+      const db = await openDb();
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction(store, mode);
+        const req = action(tx.objectStore(store));
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+        tx.onabort = function () { reject(tx.error || new Error("Storage transaction aborted.")); };
+      });
+    }
+
+    const adapter = {
+      get: function (store, key) { return request(store, "readonly", s => s.get(key)); },
+      getAll: function (store) { return request(store, "readonly", s => s.getAll()); },
+      put: function (store, value) { return request(store, "readwrite", s => s.put(value)); },
+      delete: function (store, key) { return request(store, "readwrite", s => s.delete(key)); },
+      clear: function (store) { return request(store, "readwrite", s => s.clear()); }
+    };
+    return createStorage(adapter, legacyStorage);
+  }
+
+  return { createStorage: createStorage, createIndexedDbStorage: createIndexedDbStorage };
+});
