@@ -132,8 +132,13 @@
       if (key === "fst-brand") {
         let brand = {};
         try { brand = JSON.parse(text) || {}; } catch (e) { brand = {}; }
-        let photoId = null;
-        if (brand.lg && brand.lg.startsWith("data:")) photoId = await putPhoto(brand.lg);
+        const previous = await adapter.get("settings", key);
+        let photoId = previous && previous.photoId ? previous.photoId : null;
+        if (brand.lg && brand.lg.startsWith("data:")) {
+          const oldPhotoId = photoId;
+          photoId = await putPhoto(brand.lg);
+          if (oldPhotoId) await adapter.delete("photos", oldPhotoId);
+        }
         delete brand.lg;
         await adapter.put("settings", { key: key, value: brand, photoId: photoId });
       } else {
