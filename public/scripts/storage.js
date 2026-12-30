@@ -66,9 +66,9 @@
       const photos = Array.isArray(snapshot.photos) ? snapshot.photos : [];
       for (const photo of photos) {
         if (photo && typeof photo.d === "string" && photo.d.startsWith("data:")) {
-          photoIds.push(await putPhoto(photo.d));
+          photoIds.push({ id: await putPhoto(photo.d), caption: photo.c || "" });
         } else if (photo && photo.id) {
-          photoIds.push(photo.id);
+          photoIds.push({ id: photo.id, caption: photo.c || "" });
         }
       }
       snapshot.photos = [];
@@ -80,8 +80,9 @@
         photoIds: photoIds
       };
       await adapter.put("jobs", record);
-      for (const oldId of (previous && previous.photoIds) || []) {
-        if (!photoIds.includes(oldId)) await adapter.delete("photos", oldId);
+      for (const oldRef of (previous && previous.photoIds) || []) {
+        const oldId = typeof oldRef === "string" ? oldRef : oldRef.id;
+        if (!photoIds.some(ref => ref.id === oldId)) await adapter.delete("photos", oldId);
       }
       return record;
     }
@@ -91,9 +92,10 @@
       if (!record) return null;
       const state = clone(record.state || {});
       state.photos = [];
-      for (const id of record.photoIds || []) {
+      for (const ref of record.photoIds || []) {
+        const id = typeof ref === "string" ? ref : ref.id;
         const data = await readPhoto(id);
-        if (data) state.photos.push({ d: data, c: "" });
+        if (data) state.photos.push({ d: data, c: typeof ref === "string" ? "" : (ref.caption || "") });
       }
       return state;
     }
@@ -102,7 +104,7 @@
       const record = await adapter.get("jobs", name);
       if (!record) return false;
       await adapter.delete("jobs", name);
-      for (const id of record.photoIds || []) await adapter.delete("photos", id);
+      for (const ref of record.photoIds || []) await adapter.delete("photos", typeof ref === "string" ? ref : ref.id);
       return true;
     }
 
