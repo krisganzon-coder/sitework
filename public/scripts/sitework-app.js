@@ -157,7 +157,7 @@ $('jdel').onclick=async()=>{const n=$('jl').value;if(n){try{await SiteworkStorag
 $('jshow').onclick=()=>{$('jt').value=JSON.stringify(getState())};
 $('jfrom').onclick=()=>{try{setState(JSON.parse($('jt').value));msg('Loaded from text.')}catch(e){msg('Could not read that job text.')}};
 $('jbackup').onclick=async()=>{try{$('jbackupdata').value=JSON.stringify(await SiteworkStorage.exportBackup());msg('Full backup created. Copy or save the backup text somewhere safe.')}catch(e){msg('Could not create the backup.')}};
-$('jrestore').onclick=async()=>{try{const count=await SiteworkStorage.restoreBackup(JSON.parse($('jbackupdata').value));await listJobs();msg('Restored '+count+' jobs and settings from backup.');}catch(e){msg(e.message||'Could not restore this backup.')}};
+$('jrestore').onclick=async()=>{if(!confirm('Restoring this backup replaces all current Sitework jobs and settings on this device. Continue?'))return;try{const count=await SiteworkStorage.restoreBackup(JSON.parse($('jbackupdata').value));await listJobs();msg('Restored '+count+' jobs and settings from backup.');}catch(e){msg(e.message||'Could not restore this backup.')}};
 ['xs','xt','xla','xlo','xh','xdx','xdy','xdz','xrx','xry','xrz','xsc','gh','gN','gH','hE','hN','htE','htN','hth','hsc'].forEach(i=>$(i).addEventListener('input',xf));
 ['vg1','vg2','vL','vPI','vRL','vI'].forEach(i=>$(i).addEventListener('input',vcurve));
 $('hi').addEventListener('input',bkc);
