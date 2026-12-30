@@ -215,6 +215,12 @@
         if (!job || typeof job.name !== "string" || !job.name.trim() || !job.state || typeof job.state !== "object") {
           throw new Error("The backup contains an invalid job.");
         }
+        for (const photo of job.state.photos || []) {
+          if (!photo || typeof photo.d !== "string" || !photo.d.startsWith("data:")) {
+            throw new Error("The backup contains an invalid photo.");
+          }
+          dataUrlToBlob(photo.d);
+        }
       }
       for (const store of STORES) await adapter.clear(store);
       Object.keys(settingsCache).forEach(function (key) { delete settingsCache[key]; });
