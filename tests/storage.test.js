@@ -133,5 +133,9 @@ test("rejects unsupported or malformed backups without clearing existing data", 
     storage.restoreBackup({ format: "sitework-backup", version: 1, jobs: [{ name: "", state: {} }], settings: {} }),
     /invalid job/
   );
+  await assert.rejects(
+    storage.restoreBackup({ format: "sitework-backup", version: 1, jobs: [{ name: "Bad photo", state: { photos: [{ d: "not-a-data-url" }] } }], settings: {} }),
+    /invalid photo/
+  );
   assert.ok(await storage.loadJob("Keep me"));
 });
