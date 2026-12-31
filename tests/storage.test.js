@@ -66,8 +66,10 @@ test("migrates and persists data through the IndexedDB API", async () => {
     "fst-brand": JSON.stringify({ co: "Sitework", lg: LOGO })
   });
 
+  let firstSession;
+  let secondSession;
   try {
-    const firstSession = createIndexedDbStorage(indexedDB, legacy);
+    firstSession = createIndexedDbStorage(indexedDB, legacy);
     await firstSession.init();
 
     const migrated = await firstSession.loadJob("IndexedDB field job");
@@ -78,7 +80,7 @@ test("migrates and persists data through the IndexedDB API", async () => {
     assert.equal(legacy.has("fst-jobs"), false);
 
     const backup = await firstSession.exportBackup();
-    const secondSession = createIndexedDbStorage(indexedDB, null);
+    secondSession = createIndexedDbStorage(indexedDB, null);
     await secondSession.init();
 
     assert.equal((await secondSession.listJobs()).length, 1);
@@ -88,9 +90,9 @@ test("migrates and persists data through the IndexedDB API", async () => {
     assert.equal(await secondSession.restoreBackup(backup), 1);
     assert.equal(await secondSession.loadJob("Temporary job"), null);
     assert.equal((await secondSession.loadJob("IndexedDB field job")).photos[0].d, PHOTO);
-    await firstSession.close();
-    await secondSession.close();
   } finally {
+    if (firstSession) await firstSession.close();
+    if (secondSession) await secondSession.close();
     await new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase("sitework-local");
       request.onsuccess = resolve;
