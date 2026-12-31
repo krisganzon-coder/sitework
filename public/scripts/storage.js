@@ -75,7 +75,7 @@
       const record = {
         name: cleanName,
         localId: previous && previous.localId ? previous.localId : makeId(),
-        version: previous && previous.version ? previous.version : 1,
+        version: previous && previous.version ? previous.version + 1 : 1,
         updatedAt: new Date().toISOString(),
         state: snapshot,
         photoIds: photoIds
@@ -133,6 +133,46 @@
       return records.sort(function (a, b) {
         return String(a.name).localeCompare(String(b.name));
       });
+    }
+
+    async function getJobRecord(name) {
+      return adapter.get("jobs", name);
+    }
+
+    async function queueAllJobsForSync() {
+      const jobs = await listJobs();
+      for (const job of jobs) {
+        if (!job.localId) {
+          job.localId = makeId();
+          await adapter.put("jobs", job);
+        }
+        const id = "job:" + job.localId;
+        const queued = await adapter.get("syncQueue", id);
+        if (queued && queued.operation === "delete") continue;
+        await adapter.put("syncQueue", {
+          id: id, entity: "job", localId: job.localId, name: job.name,
+          remoteId: job.remoteId || null, operation: "upsert",
+          createdAt: queued ? queued.createdAt : new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          attempts: queued ? queued.attempts : 0, nextAttemptAt: 0, lastError: null
+        });
+      }
+      return jobs.length;
+    }
+
+    async function markJobSynced(name, remoteId, remoteVersion, expectedUpdatedAt, expectedQueueUpdatedAt) {
+      const record = await adapter.get("jobs", name);
+      if (!record || record.updatedAt !== expectedUpdatedAt) return false;
+      record.remoteId = remoteId;
+      record.remoteVersion = remoteVersion;
+      record.syncedAt = new Date().toISOString();
+      await adapter.put("jobs", record);
+      const id = "job:" + record.localId;
+      const queued = await adapter.get("syncQueue", id);
+      if (queued && queued.updatedAt === expectedQueueUpdatedAt) {
+        await adapter.delete("syncQueue", id);
+      }
+      return true;
     }
 
     async function listSyncQueue() {
@@ -411,6 +451,9 @@
       getItem: getItem,
       setItem: setItem,
       listSyncQueue: listSyncQueue,
+      getJobRecord: getJobRecord,
+      queueAllJobsForSync: queueAllJobsForSync,
+      markJobSynced: markJobSynced,
       updateSyncQueueItem: updateSyncQueueItem,
       removeSyncQueueItem: removeSyncQueueItem,
       saveSyncConflict: saveSyncConflict,
