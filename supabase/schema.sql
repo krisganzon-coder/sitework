@@ -83,6 +83,15 @@ create index if not exists projects_workspace_updated_idx on public.projects(wor
 create index if not exists jobs_workspace_updated_idx on public.jobs(workspace_id, updated_at desc);
 create index if not exists jobs_project_updated_idx on public.jobs(project_id, updated_at desc);
 create index if not exists attachments_job_idx on public.attachments(job_id);
+create index if not exists workspaces_owner_idx on public.workspaces(owner_id);
+create index if not exists projects_created_by_idx on public.projects(created_by);
+create index if not exists jobs_created_by_idx on public.jobs(created_by);
+create index if not exists jobs_updated_by_idx on public.jobs(updated_by);
+create index if not exists jobs_project_workspace_idx on public.jobs(project_id, workspace_id);
+create index if not exists attachments_workspace_idx on public.attachments(workspace_id);
+create index if not exists attachments_project_idx on public.attachments(project_id);
+create index if not exists attachments_created_by_idx on public.attachments(created_by);
+create index if not exists attachments_job_workspace_idx on public.attachments(job_id, workspace_id);
 
 alter table public.profiles enable row level security;
 alter table public.workspaces enable row level security;
