@@ -1,5 +1,6 @@
 (async function siteworkAppBootstrap(){
 await SiteworkStorage.init();
+if(window.SiteworkCloud&&window.SiteworkCloud.init)await window.SiteworkCloud.init();
 
 const $=id=>document.getElementById(id),R=Math.PI/180,num=id=>parseFloat($(id).value);
 const {dms,norm}=window.SiteworkGeo;
