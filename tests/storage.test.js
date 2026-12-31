@@ -5,7 +5,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { Script } = require("node:vm");
 
-function memoryAdapter() {
+function memoryAdapter(failReplace = false) {
   const stores = new Map(["jobs", "photos", "settings", "meta"].map(name => [name, new Map()]));
   const keyFor = (store, value) => store === "jobs" ? value.name : store === "photos" ? value.id : value.key;
   const copy = value => value === undefined ? undefined : structuredClone(value);
@@ -15,7 +15,14 @@ function memoryAdapter() {
     async getAll(store) { return [...stores.get(store).values()].map(copy); },
     async put(store, value) { stores.get(store).set(keyFor(store, value), copy(value)); },
     async delete(store, key) { stores.get(store).delete(key); },
-    async clear(store) { stores.get(store).clear(); }
+    async clear(store) { stores.get(store).clear(); },
+    async replaceAll(records) {
+      if (failReplace) throw new Error("Simulated storage quota failure.");
+      for (const name of stores.keys()) {
+        stores.get(name).clear();
+        for (const value of records[name]) stores.get(name).set(keyFor(name, value), copy(value));
+      }
+    }
   };
 }
 
@@ -138,4 +145,22 @@ test("rejects unsupported or malformed backups without clearing existing data", 
     /invalid photo/
   );
   assert.ok(await storage.loadJob("Keep me"));
+});
+
+test("keeps existing data when an atomic backup replacement fails", async () => {
+  const adapter = memoryAdapter(true);
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  await storage.saveJob("Keep existing", { F: { note: "safe" }, photos: [] });
+
+  const backup = {
+    format: "sitework-backup",
+    version: 1,
+    jobs: [{ name: "Replacement", state: { F: {}, photos: [] } }],
+    settings: {}
+  };
+
+  await assert.rejects(storage.restoreBackup(backup), /quota failure/);
+  assert.ok(await storage.loadJob("Keep existing"));
+  assert.equal(await storage.loadJob("Replacement"), null);
 });
