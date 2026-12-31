@@ -73,8 +73,9 @@ Deno.serve(async (req: Request) => {
 
   let body: { workspace_id?: string; agent_key?: string; task?: string; context?: Record<string, unknown> };
   try {
-    if (Number(req.headers.get("content-length") ?? "0") > 20000) return json(413, { error: "payload_too_large" });
-    body = await req.json();
+    const rawBody = await req.text();
+    if (rawBody.length > 20000) return json(413, { error: "payload_too_large" });
+    body = JSON.parse(rawBody);
   } catch {
     return json(400, { error: "invalid_json" });
   }
@@ -113,7 +114,8 @@ Deno.serve(async (req: Request) => {
     limit: "31",
   }).toString();
   const recentRes = await rest(recentUrl.toString(), serviceKey, {}, "growth");
-  if (recentRes.ok && (await recentRes.json()).length >= 30) return json(429, { error: "rate_limit_exceeded" });
+  if (!recentRes.ok) return json(503, { error: "rate_limit_check_failed" });
+  if ((await recentRes.json()).length >= 30) return json(429, { error: "rate_limit_exceeded" });
 
   const createRunRes = await rest(`${supabaseUrl}/rest/v1/agent_runs`, serviceKey, {
     method: "POST",
@@ -151,6 +153,7 @@ Deno.serve(async (req: Request) => {
     });
     if (!aiRes.ok) throw new Error(`model_http_${aiRes.status}`);
     const ai = await aiRes.json();
+    if (ai.status === "incomplete") throw new Error("model_output_incomplete");
     const message = ai.output?.find((item: any) => item.type === "message");
     const outputText = message?.content?.find((item: any) => item.type === "output_text")?.text;
     if (typeof outputText !== "string") throw new Error("model_output_missing");
@@ -178,7 +181,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const status = pendingApprovals.length ? "awaiting_approval" : "succeeded";
-    await rest(`${supabaseUrl}/rest/v1/agent_runs?id=eq.${run.id}`, serviceKey, {
+    const updateRunRes = await rest(`${supabaseUrl}/rest/v1/agent_runs?id=eq.${run.id}`, serviceKey, {
       method: "PATCH",
       body: JSON.stringify({
         status, output: result, finished_at: new Date().toISOString(),
@@ -186,7 +189,8 @@ Deno.serve(async (req: Request) => {
         tokens_output: ai.usage?.output_tokens ?? null,
       }),
     }, "growth");
-    await rest(`${supabaseUrl}/rest/v1/audit_events`, serviceKey, {
+    if (!updateRunRes.ok) throw new Error("run_record_update_failed");
+    const auditRes = await rest(`${supabaseUrl}/rest/v1/audit_events`, serviceKey, {
       method: "POST",
       body: JSON.stringify({
         workspace_id: workspaceId, actor_type: "agent", actor_id: agentKey,
@@ -194,6 +198,7 @@ Deno.serve(async (req: Request) => {
         details: { status, approval_count: pendingApprovals.length },
       }),
     }, "growth");
+    if (!auditRes.ok) throw new Error("audit_record_failed");
 
     return json(200, { run_id: run.id, agent_key: agentKey, status, result, pending_approval_ids: pendingApprovals });
   } catch (error) {
