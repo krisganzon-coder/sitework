@@ -112,6 +112,7 @@ test("remote pull archives local edits instead of overwriting them", async () =>
     getJobByLocalId: async () => ({ localId: "local-3", name: "Shared job", version: 2, syncedLocalVersion: 1, remoteVersion: 4, state: { note: "local" }, photoIds: [] }),
     listSyncConflicts: async () => conflicts,
     saveSyncConflict: async value => { conflicts.push(value); return value; },
+    updateSyncQueueItem: async () => true,
     updateSyncQueueItem: async () => true
   };
   const root = { SITEWORK_SUPABASE_CONFIG: { url: "https://sitework.example.supabase.co", publishableKey: "publishable-test-key" } };
