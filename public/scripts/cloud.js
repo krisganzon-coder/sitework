@@ -555,7 +555,8 @@
       const workspaceId=getStorage().getItem("sitework-cloud-workspace-id");
       if(!workspaceId)throw new Error("Select a workspace first.");
       const address=String(email||"").trim().toLowerCase();
-      const emailParts=address.split("@");\n      if(emailParts.length!==2||!emailParts[0]||!emailParts[1]||emailParts[1].indexOf(".")<1||emailParts[1].endsWith(".")||address.indexOf(" ")!==-1)throw new Error("Enter a valid email address.");
+      const emailParts=address.split("@");
+      if(emailParts.length!==2||!emailParts[0]||!emailParts[1]||emailParts[1].indexOf(".")<1||emailParts[1].endsWith(".")||address.indexOf(" ")!==-1)throw new Error("Enter a valid email address.");
       const sb=await getClient();
       const invitation=await sb.rpc("create_workspace_invitation",{p_workspace_id:workspaceId,p_email:address,p_role:role});
       if(invitation.error)throw invitation.error;
