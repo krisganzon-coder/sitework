@@ -12,3 +12,5 @@ create or replace view public.growth_audit_events with (security_invoker = true)
 revoke all on public.growth_leads, public.growth_campaigns, public.growth_content_assets, public.growth_opportunities, public.growth_customers, public.growth_onboarding_projects, public.growth_deployment_checklists, public.growth_agent_runs, public.growth_approval_requests, public.growth_audit_events from public, anon, authenticated;
 grant select, insert, update, delete on public.growth_leads, public.growth_campaigns, public.growth_content_assets, public.growth_opportunities, public.growth_customers, public.growth_onboarding_projects, public.growth_deployment_checklists, public.growth_agent_runs, public.growth_approval_requests to service_role;
 grant select, insert on public.growth_audit_events to service_role;
+
+revoke update, delete, truncate on public.growth_audit_events from service_role;
