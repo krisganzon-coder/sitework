@@ -1,0 +1,31 @@
+name: Growth agent validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/growth-orchestrator/**"
+      - "supabase/functions/growth-approval-review/**"
+      - "growth/**"
+      - ".github/workflows/growth-agent.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/growth-orchestrator/**"
+      - "supabase/functions/growth-approval-review/**"
+      - "growth/**"
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        entrypoint:
+          - supabase/functions/growth-orchestrator/index.ts
+          - supabase/functions/growth-approval-review/index.ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check ${{ matrix.entrypoint }}
+        run: deno check ${{ matrix.entrypoint }}
