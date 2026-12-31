@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/functions/growth-orchestrator/**"
+      - "supabase/functions/growth-approval-review/**"
       - "growth/**"
       - ".github/workflows/growth-agent.yml"
   push:
