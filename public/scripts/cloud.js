@@ -254,11 +254,13 @@
     async function cleanupRemoteAttachments(sb,remoteJob,localRecord){
       const listed=await sb.from("attachments").select("id,storage_path").eq("job_id",remoteJob.id);
       if(listed.error)throw listed.error;
-      const keep=new Set((localRecord.photoIds||[]).map(ref=>{
-        const id=typeof ref==="string"?ref:ref.id;
-        return remoteJob.workspace_id+"/"+remoteJob.project_id+"/"+remoteJob.id+"/"+id;
-      }));
-      const stale=(listed.data||[]).filter(item=>!keep.has(item.storage_path));
+      const prefix=remoteJob.workspace_id+"/"+remoteJob.project_id+"/"+remoteJob.id+"/";
+      const keep=new Set((localRecord.photoIds||[]).map(ref=>typeof ref==="string"?ref:ref.id));
+      const stale=(listed.data||[]).filter(item=>{
+        if(!item.storage_path.startsWith(prefix))return false;
+        const fileName=item.storage_path.slice(prefix.length);
+        return !Array.from(keep).some(id=>fileName.startsWith(id+"."));
+      });
       if(!stale.length)return 0;
       const removed=await sb.storage.from("sitework-attachments").remove(stale.map(item=>item.storage_path));
       if(removed.error)throw removed.error;
