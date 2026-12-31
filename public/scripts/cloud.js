@@ -66,7 +66,7 @@
         const consent=el("cloud-sync-consent");
         if(consent)consent.checked=syncConsent;
         setAccount(user);
-        if(storage)await refreshConflicts().catch(()=>{});
+        if(storage){await refreshConflicts().catch(()=>{});if(user&&syncConsent){await refreshWorkspaces().catch(()=>{});await refreshTeam().catch(()=>{})}}
         status(user?(syncConsent?"Cloud sync is enabled. Select Sync now to send queued jobs and photos.":"Account session restored. Sync is off; local data stays on this device."):"Sign in is optional. Your local jobs and photos stay on this device.");
         if(!subscription){
           const state=sb.auth.onAuthStateChange((_event,session)=>{
@@ -74,6 +74,7 @@
             const storage=root.SiteworkStorage&&root.SiteworkStorage._ready()?root.SiteworkStorage:null;
             syncConsent=!!(user&&storage&&storage.getItem("sitework-cloud-sync-consent")==="true");
             setAccount(user);
+            if(user&&syncConsent){refreshWorkspaces().catch(()=>{});refreshTeam().catch(()=>{})}
             const checkbox=el("cloud-sync-consent");if(checkbox)checkbox.checked=syncConsent;
             status(user?(syncConsent?"Account session active. Cloud sync is enabled; select Sync now to continue.":"Signed in. Cloud sync remains off until you explicitly enable it."):"Signed out. Local jobs and photos remain available.");
           });
@@ -118,8 +119,10 @@
       return root.crypto&&root.crypto.randomUUID?root.crypto.randomUUID():"conflict-"+Date.now()+"-"+Math.random().toString(16).slice(2);
     }
     async function ensureWorkspace(sb,user,storage){
-      let membership=await sb.from("workspace_members").select("workspace_id").eq("user_id",user.id).limit(1).maybeSingle();
+      const preferred=storage.getItem("sitework-cloud-workspace-id");
+      let membership=preferred?await sb.from("workspace_members").select("workspace_id").eq("workspace_id",preferred).eq("user_id",user.id).maybeSingle():{data:null,error:null};
       if(membership.error)throw membership.error;
+      if(!membership.data){membership=await sb.from("workspace_members").select("workspace_id").eq("user_id",user.id).limit(1).maybeSingle();if(membership.error)throw membership.error;}
       let workspaceId=membership.data&&membership.data.workspace_id;
       if(!workspaceId){
         let owned=await sb.from("workspaces").select("id").eq("owner_id",user.id).limit(1).maybeSingle();
@@ -130,7 +133,7 @@
           if(created.error)throw created.error;
           workspaceId=created.data.id;
         }
-        const joined=await sb.from("workspace_members").insert({workspace_id:workspaceId,user_id:user.id,role:"owner"});
+        const joined=await sb.from("workspace_members").insert({workspace_id:workspaceId,user_id:user.id,role:"owner",member_email:user.email||null});
         if(joined.error&&joined.error.code!=="23505")throw joined.error;
       }
       await storage.setItem("sitework-cloud-workspace-id",workspaceId);
@@ -221,6 +224,9 @@
       const latestRecord=await storage.getJobRecord(record.name);
       if(!latestRecord||latestRecord.version!==record.version)return"changed";
       await uploadJobPhotos(sb,storage,workspace.workspaceId,project.projectId,remote,record,user);
+      const currentRecord=await storage.getJobRecord(record.name);
+      if(!currentRecord||currentRecord.version!==record.version)return"changed";
+      await cleanupRemoteAttachments(sb,remote,record);
       const acknowledged=await storage.acknowledgeSyncQueueItem(item.id,item.localVersion);
       return acknowledged?"synced":"changed";
     }
@@ -242,6 +248,21 @@
         await saveConflict(storage,item,{deleted:true,localVersion:item.localVersion},latest||remote);return"conflict";
       }
       return(await storage.acknowledgeSyncQueueItem(item.id,item.localVersion))?"synced":"changed";
+    }
+    async function cleanupRemoteAttachments(sb,remoteJob,localRecord){
+      const listed=await sb.from("attachments").select("id,storage_path").eq("job_id",remoteJob.id);
+      if(listed.error)throw listed.error;
+      const keep=new Set((localRecord.photoIds||[]).map(ref=>{
+        const id=typeof ref==="string"?ref:ref.id;
+        return remoteJob.workspace_id+"/"+remoteJob.project_id+"/"+remoteJob.id+"/"+id;
+      }));
+      const stale=(listed.data||[]).filter(item=>!keep.has(item.storage_path));
+      if(!stale.length)return 0;
+      const removed=await sb.storage.from("sitework-attachments").remove(stale.map(item=>item.storage_path));
+      if(removed.error)throw removed.error;
+      const metadata=await sb.from("attachments").delete().in("id",stale.map(item=>item.id));
+      if(metadata.error)throw metadata.error;
+      return stale.length;
     }
     async function downloadRemoteAttachments(sb,remoteJob){
       const result=await sb.from("attachments").select("*").eq("job_id",remoteJob.id);
@@ -364,6 +385,69 @@
       status(message,conflicts||failed?"warn":"");
       return{synced,downloaded:pulled.downloaded,conflicts,failed,waiting,remaining};
     }
+    async function listWorkspaces(){
+      const user=await currentUser(),sb=await getClient();
+      const memberships=await sb.from("workspace_members").select("workspace_id,role").eq("user_id",user.id);
+      if(memberships.error)throw memberships.error;
+      const ids=(memberships.data||[]).map(item=>item.workspace_id);
+      if(!ids.length)return[];
+      const rows=await sb.from("workspaces").select("id,name,owner_id").in("id",ids);
+      if(rows.error)throw rows.error;
+      return(rows.data||[]).map(row=>({...row,role:(memberships.data.find(m=>m.workspace_id===row.id)||{}).role||"viewer"}));
+    }
+    async function selectWorkspace(workspaceId){
+      const storage=getStorage(),workspaces=await listWorkspaces();
+      if(!workspaces.some(item=>item.id===workspaceId))throw new Error("You do not have access to that workspace.");
+      await storage.setItem("sitework-cloud-workspace-id",workspaceId);
+      await storage.removeItem("sitework-cloud-project-id");
+      await ensureWorkspace(await getClient(),await currentUser(),storage);
+      await refreshWorkspaces();await refreshTeam();
+      status("Workspace selected. Sync now to work with its cloud jobs.");
+      return workspaceId;
+    }
+    async function refreshWorkspaces(){
+      const panel=el("cloud-workspaces");if(!panel)return[];
+      const list=await listWorkspaces(),storage=getStorage(),selected=storage.getItem("sitework-cloud-workspace-id");
+      panel.replaceChildren();
+      const label=doc.createElement("label");label.textContent="Workspace";
+      const select=doc.createElement("select");select.id="cloud-workspace-select";
+      list.forEach(item=>{const option=doc.createElement("option");option.value=item.id;option.textContent=item.name+" ("+item.role+")";option.selected=item.id===selected;select.appendChild(option)});
+      select.addEventListener("change",()=>selectWorkspace(select.value).catch(error=>status(error.message,"warn")));
+      label.appendChild(select);panel.appendChild(label);
+      return list;
+    }
+    async function refreshTeam(){
+      const panel=el("cloud-team-members");if(!panel)return[];
+      const storage=getStorage(),workspaceId=storage.getItem("sitework-cloud-workspace-id");
+      if(!workspaceId){panel.textContent="Select a workspace to view its team.";return[];}
+      const sb=await getClient(),result=await sb.from("workspace_members").select("user_id,member_email,role,created_at").eq("workspace_id",workspaceId);
+      if(result.error){panel.textContent="Team management is available to workspace owners and admins.";return[];}
+      panel.replaceChildren();
+      (result.data||[]).forEach(member=>{
+        const row=doc.createElement("div");row.className="cloud-team-member";
+        const info=doc.createElement("span");info.textContent=(member.member_email||member.user_id)+" — "+member.role;row.appendChild(info);
+        if(member.role!=="owner"){
+          const role=doc.createElement("select");
+          ["admin","editor","viewer"].forEach(value=>{const option=doc.createElement("option");option.value=value;option.textContent=value;option.selected=value===member.role;role.appendChild(option)});
+          role.addEventListener("change",async()=>{try{const changed=await sb.rpc("update_workspace_member_role",{p_workspace_id:workspaceId,p_user_id:member.user_id,p_role:role.value});if(changed.error)throw changed.error;await refreshTeam();status("Member role updated.")}catch(error){status(error.message||"Could not update member role.","warn")}});
+          const remove=doc.createElement("button");remove.type="button";remove.className="btn";remove.textContent="Remove";
+          remove.addEventListener("click",async()=>{if(!root.confirm||root.confirm("Remove this member from the workspace?")){try{const response=await sb.rpc("remove_workspace_member",{p_workspace_id:workspaceId,p_user_id:member.user_id});if(response.error)throw response.error;await refreshTeam();status("Member removed.")}catch(error){status(error.message||"Could not remove member.","warn")}}});
+          row.append(role,remove);
+        }
+        panel.appendChild(row);
+      });
+      const user=await currentUser(),own=(result.data||[]).find(member=>member.user_id===user.id);
+      const addForm=el("cloud-team-add");if(addForm)addForm.hidden=!(own&&["owner","admin"].includes(own.role));
+      return result.data||[];
+    }
+    async function addTeamMember(email,role){
+      const workspaceId=getStorage().getItem("sitework-cloud-workspace-id");
+      if(!workspaceId)throw new Error("Select a workspace first.");
+      const sb=await getClient(),result=await sb.rpc("add_workspace_member_by_email",{p_workspace_id:workspaceId,p_email:String(email||"").trim(),p_role:role});
+      if(result.error)throw result.error;
+      await refreshTeam();status("Existing Sitework account added to the workspace. They can sign in and sync to access shared jobs.");
+      return result.data;
+    }
     function bind(){
       const form=el("cloud-signin");
       if(form)form.addEventListener("submit",async event=>{
@@ -378,14 +462,16 @@
         try{await saveSyncConsent(!!el("cloud-sync-consent").checked)}
         catch(error){status(error.message||"Could not save preference.","warn")}
       });
+      const team=el("cloud-team-add");
+      if(team)team.addEventListener("submit",async event=>{event.preventDefault();const button=team.querySelector("button[type=submit]");if(button)button.disabled=true;try{await addTeamMember(el("cloud-team-email").value,el("cloud-team-role").value);el("cloud-team-email").value="";}catch(error){status(error.message||"Could not add member.","warn")}finally{if(button)button.disabled=false}});
       const sync=el("cloud-sync-now");
       if(sync)sync.addEventListener("click",async()=>{
         sync.disabled=true;status("Preparing your workspace and syncing queued jobs…");
-        try{await syncNow()}catch(error){status(error.message||"Cloud sync failed. Your local data remains available.","warn")}
+        try{await syncNow();await refreshWorkspaces();await refreshTeam()}catch(error){status(error.message||"Cloud sync failed. Your local data remains available.","warn")}
         finally{sync.disabled=false}
       });
     }
-    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,pullRemoteJobs,refreshConflicts,resolveConflict,isConfigured:configured};
+    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,pullRemoteJobs,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,isConfigured:configured};
   }
   return{createController};
 });
