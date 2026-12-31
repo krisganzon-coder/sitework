@@ -358,8 +358,13 @@
             if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
             if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
           };
-          request.onsuccess = function () { resolve(request.result); };
-          request.onerror = function () { reject(request.error); };
+          request.onsuccess = function () {
+            const db = request.result;
+            db.onversionchange = function () { db.close(); dbPromise = null; };
+            resolve(db);
+          };
+          request.onerror = function () { reject(request.error || new Error("Unable to open Sitework storage.")); };
+          request.onblocked = function () { reject(new Error("Sitework storage upgrade is blocked by another open tab.")); };
         });
       }
       return dbPromise;
@@ -368,11 +373,29 @@
     async function request(store, mode, action) {
       const db = await openDb();
       return new Promise(function (resolve, reject) {
-        const tx = db.transaction(store, mode);
-        const req = action(tx.objectStore(store));
-        req.onsuccess = function () { resolve(req.result); };
-        req.onerror = function () { reject(req.error); };
-        tx.onabort = function () { reject(tx.error || new Error("Storage transaction aborted.")); };
+        let result;
+        let settled = false;
+        const fail = function (error) {
+          if (settled) return;
+          settled = true;
+          reject(error || new Error("Storage transaction failed."));
+        };
+        let tx;
+        try {
+          tx = db.transaction(store, mode);
+          const req = action(tx.objectStore(store));
+          req.onsuccess = function () { result = req.result; };
+          req.onerror = function () { fail(req.error); };
+          tx.oncomplete = function () {
+            if (settled) return;
+            settled = true;
+            resolve(result);
+          };
+          tx.onerror = function () { fail(tx.error); };
+          tx.onabort = function () { fail(tx.error || new Error("Storage transaction aborted.")); };
+        } catch (error) {
+          fail(error);
+        }
       });
     }
 
