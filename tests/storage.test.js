@@ -318,3 +318,22 @@ test("IndexedDB schema upgrade creates durable sync and conflict stores", async 
     });
   }
 });
+
+
+test("initial sync queueing is explicit and sync acknowledgement cannot erase newer edits", async () => {
+  const storage = createStorage(memoryAdapter(), null);
+  await storage.init();
+  await storage.saveJob("Existing local job", { F: { note: "v1" }, photos: [] });
+  const initial = (await storage.listSyncQueue())[0];
+  assert.equal(initial.localVersion, 1);
+  assert.equal(await storage.markJobSynced("Existing local job", "remote-1", 1, 1), true);
+  assert.equal((await storage.listSyncQueue()).length, 0);
+  await storage.saveJob("Existing local job", { F: { note: "v2" }, photos: [] });
+  const changed = (await storage.listSyncQueue())[0];
+  assert.equal(changed.localVersion, 2);
+  assert.equal(await storage.markJobSynced("Existing local job", "remote-1", 2, 1), false);
+  assert.equal((await storage.listSyncQueue()).length, 1);
+  assert.equal(await storage.queueAllJobsForSync(), 1);
+  assert.equal((await storage.listSyncQueue()).length, 1);
+  assert.equal((await storage.listSyncQueue())[0].localVersion, 2);
+});
