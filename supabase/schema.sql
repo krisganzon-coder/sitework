@@ -2,8 +2,6 @@
 -- Apply only after linking a dedicated Supabase project and reviewing the migration.
 -- Local IndexedDB remains the source of truth until the user explicitly enables sync.
 
-create extension if not exists pgcrypto;
-
 create table if not exists public.profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
@@ -36,7 +34,8 @@ create table if not exists public.projects (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
-  unique (workspace_id, local_id)
+  unique (workspace_id, local_id),
+  unique (id, workspace_id)
 );
 
 create table if not exists public.jobs (
@@ -53,6 +52,7 @@ create table if not exists public.jobs (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   unique (project_id, local_id),
+  unique (id, workspace_id),
   constraint jobs_project_workspace_fk
     foreign key (project_id, workspace_id)
     references public.projects(id, workspace_id)
@@ -353,3 +353,11 @@ create policy "Editors can delete attachment objects"
         and wm.role in ('owner', 'admin', 'editor')
     )
   );
+
+-- Explicit Data API privileges. RLS above remains the row-level authorization boundary.
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.workspaces to authenticated;
+grant select, insert on public.workspace_members to authenticated;
+grant select, insert, update, delete on public.projects to authenticated;
+grant select, insert, update, delete on public.jobs to authenticated;
+grant select, insert, update, delete on public.attachments to authenticated;
