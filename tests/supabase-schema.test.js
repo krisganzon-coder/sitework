@@ -34,3 +34,11 @@ test("attachment storage is private and constrained by membership", () => {
   assert.match(schema, /create policy "editors can upload attachment objects"/i);
   assert.match(schema, /file_size_limit/i);
 });
+
+test("workspace membership lookup avoids recursive RLS evaluation", () => {
+  assert.match(schema, /create schema if not exists private/i);
+  assert.match(schema, /function private\.is_workspace_member/i);
+  assert.match(schema, /security definer[\s\S]*?set search_path = pg_catalog, public/i);
+  assert.match(schema, /revoke all on function private\.is_workspace_member\(uuid\) from public/i);
+  assert.match(schema, /or \(select private\.is_workspace_member\(id\)\)/i);
+});
