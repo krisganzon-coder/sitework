@@ -643,3 +643,54 @@ returns integer language sql security invoker set search_path=pg_catalog,public
 as $accept_workspace_invitations_wrapper$ select private.accept_workspace_invitations(); $accept_workspace_invitations_wrapper$;
 revoke all on function public.accept_workspace_invitations() from public;
 grant execute on function public.accept_workspace_invitations() to authenticated;
+
+
+-- Invitation hardening: reject null addresses, prevent inviting existing
+-- members, and never change the role of a membership that already exists.
+create or replace function private.create_workspace_invitation(p_workspace_id uuid,p_email text,p_role text)
+returns uuid language plpgsql security definer set search_path=pg_catalog,public,auth
+as $create_workspace_invitation$
+declare v_actor uuid:=auth.uid(); v_owner uuid; v_email text:=lower(trim(p_email)); v_id uuid;
+begin
+  if v_actor is null then raise exception 'Authentication required'; end if;
+  if v_email is null or v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then raise exception 'Enter a valid email address'; end if;
+  if p_role not in ('admin','editor','viewer') then raise exception 'Invalid member role'; end if;
+  if not private.is_workspace_manager(p_workspace_id) then raise exception 'Only workspace owners and admins can invite members'; end if;
+  select owner_id into v_owner from public.workspaces where id=p_workspace_id;
+  if v_owner is null then raise exception 'Workspace not found'; end if;
+  if p_role='admin' and v_actor<>v_owner then raise exception 'Only the workspace owner can invite an admin'; end if;
+  if exists(select 1 from public.workspace_members wm left join auth.users u on u.id=wm.user_id
+    where wm.workspace_id=p_workspace_id and (lower(coalesce(wm.member_email,u.email))=v_email or lower(u.email)=v_email)) then
+    raise exception 'This email already belongs to a workspace member';
+  end if;
+  insert into public.workspace_invitations(workspace_id,email,role,invited_by,accepted_by,accepted_at)
+  values(p_workspace_id,v_email,p_role,v_actor,null,null)
+  on conflict(workspace_id,email) do update
+    set role=excluded.role,invited_by=excluded.invited_by,accepted_by=null,accepted_at=null,created_at=now()
+  returning id into v_id;
+  return v_id;
+end;
+$create_workspace_invitation$;
+create or replace function private.accept_workspace_invitations()
+returns integer language plpgsql security definer set search_path=pg_catalog,public,auth
+as $accept_workspace_invitations$
+declare v_user uuid:=auth.uid(); v_email text; v_count integer:=0; v_inv record; v_owner uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  select lower(email) into v_email from auth.users where id=v_user and deleted_at is null;
+  if v_email is null then raise exception 'Verified account email required'; end if;
+  for v_inv in select id,workspace_id,role from public.workspace_invitations
+    where email=v_email and accepted_at is null order by created_at for update
+  loop
+    select owner_id into v_owner from public.workspaces where id=v_inv.workspace_id;
+    if v_owner is not null and v_user<>v_owner then
+      insert into public.workspace_members(workspace_id,user_id,role,member_email)
+      values(v_inv.workspace_id,v_user,v_inv.role,v_email)
+      on conflict(workspace_id,user_id) do nothing;
+      update public.workspace_invitations set accepted_by=v_user,accepted_at=now() where id=v_inv.id;
+      v_count:=v_count+1;
+    end if;
+  end loop;
+  return v_count;
+end;
+$accept_workspace_invitations$;
