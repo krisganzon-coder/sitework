@@ -694,3 +694,8 @@ begin
   return v_count;
 end;
 $accept_workspace_invitations$;
+
+-- Explicit deny policy keeps invitation records RPC-only while making the
+-- intended RLS boundary visible to schema advisors.
+create policy "No direct access to workspace invitations"
+on public.workspace_invitations for all to authenticated using (false) with check (false);
