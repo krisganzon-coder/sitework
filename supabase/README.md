@@ -35,7 +35,9 @@ Storage is private. Object paths must use `<workspace-id>/<project-id>/<job-id>/
 - On conflict, preserve the local and remote versions as separate recoverable copies. Never silently use last-write-wins for field records.
 - Deletions use `deleted_at` tombstones until all connected devices have had a chance to observe them.
 - Photo bytes upload only after metadata sync succeeds; metadata is not marked synced until the object upload is confirmed.
-- A device-local IndexedDB queue now records job upserts and deletion tombstones. Repeated edits coalesce by stable local ID; queue metadata includes attempts, next retry time, and last error. The queue is durable across restarts and is not a network uploader.\n- IndexedDB also stores both local and remote snapshots for unresolved conflicts. A conflict remains unresolved until the user explicitly chooses local, remote, or keep-both; both snapshots remain in the archive.\n- The remote queue processor, idempotent remote writes, exponential-backoff scheduler, and conflict-review UI are still to be implemented. Sign-out disables sync and clears the in-memory client session without deleting local jobs.
+- A device-local IndexedDB v2 queue records job upserts and deletion tombstones. Repeated edits coalesce by stable local ID and increment a local version; queue metadata includes retry attempts, next retry time, and last error. Existing jobs can be seeded into the queue only after the user explicitly enables future sync. The queue is durable across restarts and is not a network uploader.
+- IndexedDB also stores both local and remote snapshots for unresolved conflicts. A conflict remains unresolved until the user explicitly chooses local, remote, or keep-both; both snapshots remain in the archive.
+- Sync acknowledgements are guarded by the local version so a slow network response cannot clear a newer edit. The remote queue processor, idempotent remote writes, exponential-backoff scheduler, and conflict-review UI are still to be implemented. Sign-out disables sync and clears the in-memory client session without deleting local jobs.
 
 ## Current limitations
 
