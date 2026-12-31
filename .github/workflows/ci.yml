@@ -2,7 +2,7 @@ name: Sitework foundation checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, phase-3-cloud-sync]
   push:
     branches: [main, phase-1-foundation]
 
