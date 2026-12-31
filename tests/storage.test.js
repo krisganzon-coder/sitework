@@ -88,6 +88,8 @@ test("migrates and persists data through the IndexedDB API", async () => {
     assert.equal(await secondSession.restoreBackup(backup), 1);
     assert.equal(await secondSession.loadJob("Temporary job"), null);
     assert.equal((await secondSession.loadJob("IndexedDB field job")).photos[0].d, PHOTO);
+    await firstSession.close();
+    await secondSession.close();
   } finally {
     await new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase("sitework-local");
