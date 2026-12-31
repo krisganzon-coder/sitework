@@ -165,17 +165,61 @@
       }
 
       if (legacyStorage && !(await adapter.get("meta", "legacy-migration-v1"))) {
+        // Validate every legacy value before writing anything or deleting source keys.
+        // A parse/shape error must leave the original localStorage data untouched.
         const oldJobsText = legacyStorage.getItem("fst-jobs");
-        if (oldJobsText) {
-          let oldJobs = {};
-          try { oldJobs = JSON.parse(oldJobsText) || {}; } catch (e) { oldJobs = {}; }
+        let oldJobs = {};
+        if (oldJobsText !== null && oldJobsText !== "") {
+          try {
+            oldJobs = JSON.parse(oldJobsText);
+          } catch (error) {
+            throw new Error("Legacy Sitework jobs are invalid JSON; original data was preserved.");
+          }
+          if (!oldJobs || typeof oldJobs !== "object" || Array.isArray(oldJobs)) {
+            throw new Error("Legacy Sitework jobs have an invalid structure; original data was preserved.");
+          }
           for (const name of Object.keys(oldJobs)) {
-            if (!(await adapter.get("jobs", name))) await saveJob(name, oldJobs[name]);
+            const job = oldJobs[name];
+            if (!job || typeof job !== "object" || Array.isArray(job)) {
+              throw new Error("Legacy Sitework job '" + name + "' is invalid; original data was preserved.");
+            }
+            if (job.photos !== undefined && !Array.isArray(job.photos)) {
+              throw new Error("Legacy Sitework job '" + name + "' has invalid photos; original data was preserved.");
+            }
+            for (const photo of job.photos || []) {
+              if (!photo || typeof photo.d !== "string" || !photo.d.startsWith("data:")) {
+                throw new Error("Legacy Sitework job '" + name + "' contains an invalid photo; original data was preserved.");
+              }
+              dataUrlToBlob(photo.d);
+            }
           }
         }
+        const oldSettings = {};
         for (const key of SETTING_KEYS) {
           const oldValue = legacyStorage.getItem(key);
-          if (oldValue !== null && !(await adapter.get("settings", key))) await setItem(key, oldValue);
+          if (oldValue !== null) {
+            if (key === "fst-brand") {
+              try {
+                const brand = JSON.parse(oldValue);
+                if (!brand || typeof brand !== "object" || Array.isArray(brand)) throw new Error("Invalid brand.");
+                if (brand.lg && (typeof brand.lg !== "string" || !brand.lg.startsWith("data:"))) {
+                  throw new Error("Invalid logo.");
+                }
+                if (brand.lg) dataUrlToBlob(brand.lg);
+              } catch (error) {
+                throw new Error("Legacy Sitework branding is invalid; original data was preserved.");
+              }
+            }
+            oldSettings[key] = oldValue;
+          }
+        }
+        for (const name of Object.keys(oldJobs)) {
+          if (!(await adapter.get("jobs", name))) await saveJob(name, oldJobs[name]);
+        }
+        for (const key of SETTING_KEYS) {
+          if (Object.prototype.hasOwnProperty.call(oldSettings, key) && !(await adapter.get("settings", key))) {
+            await setItem(key, oldSettings[key]);
+          }
         }
         await adapter.put("meta", { key: "legacy-migration-v1", value: true });
         legacyStorage.removeItem("fst-jobs");
