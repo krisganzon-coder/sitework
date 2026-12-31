@@ -54,3 +54,71 @@ test("sync creates a workspace and project before uploading a queued job",async(
   assert.equal(db.jobs.length,1);
   assert.equal(db.jobs[0].payload.note,"local");
 });
+
+test("remote pull downloads cloud job rows and private attachments", async () => {
+  const remote = {
+    id: "remote-2", local_id: "local-2", project_id: "project-1",
+    name: "Cloud-only job", version: 4, deleted_at: null,
+    payload: { fields: { note: "from another device" } }
+  };
+  const blob = new Blob(["remote attachment"], { type: "image/jpeg" });
+  const tables = {
+    jobs: [remote],
+    attachments: [{ id: "attachment-1", job_id: "remote-2", storage_path: "workspace/project/remote-2/photo.jpg", content_type: "image/jpeg", file_name: "photo.jpg" }]
+  };
+  const client = {
+    from(table) {
+      const filters = [];
+      return {
+        select() { return this; },
+        eq(key, value) { filters.push([key, value]); return this; },
+        is(key, value) { filters.push([key, value]); return this; },
+        then(resolve) {
+          const rows = (tables[table] || []).filter(row => filters.every(([key, value]) => row[key] === value));
+          return Promise.resolve({ data: rows, error: null }).then(resolve);
+        }
+      };
+    },
+    storage: { from: () => ({ download: async () => ({ data: blob, error: null }) }) }
+  };
+  let applied = null;
+  const storage = {
+    getJobByLocalId: async () => null,
+    applyRemoteJob: async (job, attachments) => { applied = { job, attachments }; },
+    listSyncConflicts: async () => []
+  };
+  const root = {
+    SITEWORK_SUPABASE_CONFIG: { url: "https://sitework.example.supabase.co", publishableKey: "publishable-test-key" },
+    SiteworkStorage: storage, location: { origin: "https://sitework.example", pathname: "/" }
+  };
+  const cloud = createController(root, { createClient: () => client });
+  const result = await cloud.pullRemoteJobs(client, storage, "project-1");
+  assert.equal(result.downloaded, 1);
+  assert.equal(applied.job.id, "remote-2");
+  assert.equal(applied.attachments.length, 1);
+  assert.equal(applied.attachments[0].blob.size, blob.size);
+});
+
+test("remote pull archives local edits instead of overwriting them", async () => {
+  const remote = { id: "remote-3", local_id: "local-3", project_id: "project-1", name: "Shared job", version: 5, deleted_at: null, payload: { note: "cloud" } };
+  const client = {
+    from: () => ({
+      select() { return this; }, eq() { return this; }, is() { return this; },
+      then(resolve) { return Promise.resolve({ data: [remote], error: null }).then(resolve); }
+    })
+  };
+  const conflicts = [];
+  const storage = {
+    getJobByLocalId: async () => ({ localId: "local-3", name: "Shared job", version: 2, syncedLocalVersion: 1, remoteVersion: 4, state: { note: "local" }, photoIds: [] }),
+    listSyncConflicts: async () => conflicts,
+    saveSyncConflict: async value => { conflicts.push(value); return value; },
+    updateSyncQueueItem: async () => true
+  };
+  const root = { SITEWORK_SUPABASE_CONFIG: { url: "https://sitework.example.supabase.co", publishableKey: "publishable-test-key" } };
+  const cloud = createController(root, { createClient: () => client });
+  const result = await cloud.pullRemoteJobs(client, storage, "project-1");
+  assert.equal(result.conflicts, 1);
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].local.state.note, "local");
+  assert.equal(conflicts[0].remote.payload.note, "cloud");
+});
