@@ -123,3 +123,71 @@ test("remote pull archives local edits instead of overwriting them", async () =>
   assert.equal(conflicts[0].local.state.note, "local");
   assert.equal(conflicts[0].remote.payload.note, "cloud");
 });
+
+test("remote attachment cleanup removes stale objects and metadata but keeps current photos", async () => {
+  const attachments = [
+    { id: "keep", storage_path: "workspace/project/job/photo-current.jpg" },
+    { id: "stale", storage_path: "workspace/project/job/photo-old.jpg" }
+  ];
+  let removedPaths = [], deletedIds = [];
+  const sb = {
+    from(table) {
+      const filters = [];
+      let deleting = false, ids = [];
+      const query = {
+        select() { return query; },
+        delete() { deleting = true; return query; },
+        eq(key, value) { filters.push([key, value]); return query; },
+        in(key, values) { ids = values; return query; },
+        then(resolve, reject) {
+          if (deleting) { deletedIds = ids; return Promise.resolve({ data: ids, error: null }).then(resolve, reject); }
+          const rows = attachments.filter(row => filters.every(([key, value]) => row[key] === value));
+          return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+        }
+      };
+      return query;
+    },
+    storage: { from: () => ({ remove: async paths => { removedPaths = paths; return { data: paths, error: null }; } }) }
+  };
+  const cloud = createController({}, {});
+  const count = await cloud.cleanupRemoteAttachments(sb, {
+    id: "job", workspace_id: "workspace", project_id: "project"
+  }, { photoIds: [{ id: "photo-current" }] });
+  assert.equal(count, 1);
+  assert.deepEqual(removedPaths, ["workspace/project/job/photo-old.jpg"]);
+  assert.deepEqual(deletedIds, ["stale"]);
+});
+
+test("workspace member actions call server-validated RPCs", async () => {
+  const calls = [];
+  const storage = { _ready: () => true, getItem: key => key === "sitework-cloud-workspace-id" ? "workspace-1" : null };
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: "owner-1" } }, error: null }) },
+    rpc: async (name, args) => { calls.push({ name, args }); return { data: "member-2", error: null }; }
+  };
+  const root = {
+    SITEWORK_SUPABASE_CONFIG: { url: "https://sitework.example.supabase.co", publishableKey: "publishable-test-key" },
+    SiteworkStorage: storage
+  };
+  const cloud = createController(root, { createClient: () => client });
+  await cloud.addTeamMember(" teammate@example.com ", "editor");
+  assert.equal(calls[0].name, "add_workspace_member_by_email");
+  assert.equal(calls[0].args.p_workspace_id, "workspace-1");
+  assert.equal(calls[0].args.p_email, "teammate@example.com");
+  assert.equal(calls[0].args.p_role, "editor");
+});
+
+test("background scheduler registers online and periodic triggers without starting an upload itself", () => {
+  const listeners = {};
+  let interval = null;
+  const root = {
+    SITEWORK_SUPABASE_CONFIG: {},
+    addEventListener: (name, callback) => { listeners[name] = callback; },
+    setInterval: (callback, delay) => { interval = { callback, delay }; return 1; },
+    document: { addEventListener() {}, visibilityState: "visible" }
+  };
+  const cloud = createController(root, {});
+  cloud.scheduleBackgroundSync();
+  assert.equal(typeof listeners.online, "function");
+  assert.equal(interval.delay, 15 * 60 * 1000);
+});
