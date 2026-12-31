@@ -104,14 +104,14 @@ language sql
 stable
 security definer
 set search_path = pg_catalog, public
-as $
+as $is_workspace_member$
   select exists (
     select 1
     from public.workspace_members wm
     where wm.workspace_id = p_workspace_id
       and wm.user_id = (select auth.uid())
   );
-$;
+$is_workspace_member$;
 
 revoke all on function private.is_workspace_member(uuid) from public;
 grant execute on function private.is_workspace_member(uuid) to authenticated;
