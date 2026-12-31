@@ -141,6 +141,7 @@
 
     async function queueAllJobsForSync() {
       const jobs = await listJobs();
+      let queuedCount = 0;
       for (const job of jobs) {
         if (!job.localId) {
           job.localId = makeId();
@@ -158,8 +159,9 @@
           updatedAt: new Date().toISOString(),
           attempts: queued ? queued.attempts : 0, nextAttemptAt: 0, lastError: null
         });
+        queuedCount++;
       }
-      return jobs.length;
+      return queuedCount;
     }
 
     async function markJobSynced(name, remoteId, remoteVersion, expectedVersion) {
