@@ -46,7 +46,7 @@ All public application tables have RLS enabled. The private helper functions use
 - Owners and admins can view team membership.
 - Owners can assign the admin role. Admins can add editors/viewers and manage non-admin members.
 - Owners cannot be removed or demoted by team RPCs.
-- The account screen can add an existing Sitework account by email, change permitted roles, and remove members.
+- Users can create and switch workspaces. Owners and admins can add an existing Sitework account by email, change permitted roles, and remove members.
 - New users must sign in before they can be added. Email invitations for accounts that do not yet exist are not implemented; no invitation email is sent.
 - Viewers can download workspace data but cannot upload queued jobs or edit workspace settings.
 
