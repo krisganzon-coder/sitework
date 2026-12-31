@@ -10,6 +10,9 @@
 
 ## Edge Function
 - Valid owner/admin session + valid agent key returns a structured report.
+- Approval review accepts only pending records in the caller's workspace and records approved/rejected decisions.
+- Approval review rejects non-admins, wrong-workspace IDs, invalid decisions, and already-reviewed records.
+- Approval review never executes the external action.
 - Invalid/expired JWT returns 401.
 - Workspace member without owner/admin role returns 403.
 - Unknown agent key returns 400.
