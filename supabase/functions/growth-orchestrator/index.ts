@@ -106,18 +106,18 @@ Deno.serve(async (req: Request) => {
     return json(403, { error: "workspace_admin_required" });
   }
 
-  const recentUrl = new URL(`${supabaseUrl}/rest/v1/agent_runs`);
+  const recentUrl = new URL(`${supabaseUrl}/rest/v1/growth_agent_runs`);
   recentUrl.search = new URLSearchParams({
     select: "id",
     created_by: `eq.${user.id}`,
     created_at: `gte.${new Date(Date.now() - 60_000).toISOString()}`,
     limit: "31",
   }).toString();
-  const recentRes = await rest(recentUrl.toString(), serviceKey, {}, "growth");
+  const recentRes = await rest(recentUrl.toString(), serviceKey, {}, "public");
   if (!recentRes.ok) return json(503, { error: "rate_limit_check_failed" });
   if ((await recentRes.json()).length >= 30) return json(429, { error: "rate_limit_exceeded" });
 
-  const createRunRes = await rest(`${supabaseUrl}/rest/v1/agent_runs`, serviceKey, {
+  const createRunRes = await rest(`${supabaseUrl}/rest/v1/growth_agent_runs`, serviceKey, {
     method: "POST",
     headers: { Prefer: "return=representation" },
     body: JSON.stringify({
@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
       status: "running", input_summary: task.slice(0, 1000), created_by: user.id,
       model, started_at: new Date().toISOString(),
     }),
-  }, "growth");
+  }, "public");
   if (!createRunRes.ok) return json(503, { error: "run_record_create_failed" });
   const [run] = await createRunRes.json();
 
@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
     const pendingApprovals: string[] = [];
     for (const action of result.proposed_actions.slice(0, 10)) {
       if (!allowedActions.has(action?.action_type) || typeof action?.summary !== "string") continue;
-      const approvalRes = await rest(`${supabaseUrl}/rest/v1/approval_requests`, serviceKey, {
+      const approvalRes = await rest(`${supabaseUrl}/rest/v1/growth_approval_requests`, serviceKey, {
         method: "POST",
         headers: { Prefer: "return=representation" },
         body: JSON.stringify({
@@ -174,41 +174,41 @@ Deno.serve(async (req: Request) => {
           proposed_payload: action.payload && typeof action.payload === "object" ? action.payload : {},
           status: "pending", requested_by: user.id,
         }),
-      }, "growth");
+      }, "public");
       if (!approvalRes.ok) throw new Error("approval_record_failed");
       const [approval] = await approvalRes.json();
       pendingApprovals.push(approval.id);
     }
 
     const status = pendingApprovals.length ? "awaiting_approval" : "succeeded";
-    const updateRunRes = await rest(`${supabaseUrl}/rest/v1/agent_runs?id=eq.${run.id}`, serviceKey, {
+    const updateRunRes = await rest(`${supabaseUrl}/rest/v1/growth_agent_runs?id=eq.${run.id}`, serviceKey, {
       method: "PATCH",
       body: JSON.stringify({
         status, output: result, finished_at: new Date().toISOString(),
         tokens_input: ai.usage?.input_tokens ?? null,
         tokens_output: ai.usage?.output_tokens ?? null,
       }),
-    }, "growth");
+    }, "public");
     if (!updateRunRes.ok) throw new Error("run_record_update_failed");
-    const auditRes = await rest(`${supabaseUrl}/rest/v1/audit_events`, serviceKey, {
+    const auditRes = await rest(`${supabaseUrl}/rest/v1/growth_audit_events`, serviceKey, {
       method: "POST",
       body: JSON.stringify({
         workspace_id: workspaceId, actor_type: "agent", actor_id: agentKey,
         event_type: "agent.run.completed", entity_type: "agent_run", entity_id: run.id,
         details: { status, approval_count: pendingApprovals.length },
       }),
-    }, "growth");
+    }, "public");
     if (!auditRes.ok) throw new Error("audit_record_failed");
 
     return json(200, { run_id: run.id, agent_key: agentKey, status, result, pending_approval_ids: pendingApprovals });
   } catch (error) {
-    await rest(`${supabaseUrl}/rest/v1/agent_runs?id=eq.${run.id}`, serviceKey, {
+    await rest(`${supabaseUrl}/rest/v1/growth_agent_runs?id=eq.${run.id}`, serviceKey, {
       method: "PATCH",
       body: JSON.stringify({
         status: "failed", error_code: String(error).slice(0, 120),
         finished_at: new Date().toISOString(),
       }),
-    }, "growth");
+    }, "public");
     return json(502, { error: "agent_execution_failed", run_id: run.id });
   }
 });
