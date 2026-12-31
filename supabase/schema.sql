@@ -510,3 +510,48 @@ returns boolean language sql security invoker set search_path=pg_catalog,public
 as $remove_workspace_member_wrapper$ select private.remove_workspace_member(p_workspace_id,p_user_id); $remove_workspace_member_wrapper$;
 revoke all on function public.remove_workspace_member(uuid,uuid) from public;
 grant execute on function public.remove_workspace_member(uuid,uuid) to authenticated;
+
+
+
+-- Opt-in, versioned synchronization for non-secret user preferences.
+create table if not exists public.workspace_settings (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  setting_key text not null check (setting_key in ('fst-role','fst-big','fst-crs','fst-brand')),
+  value jsonb not null,
+  version bigint not null default 1 check (version > 0),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  updated_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(workspace_id,setting_key)
+);
+create index if not exists workspace_settings_workspace_idx on public.workspace_settings(workspace_id);
+alter table public.workspace_settings enable row level security;
+create policy "Workspace members can read settings" on public.workspace_settings
+for select to authenticated using ((select private.is_workspace_member(workspace_id)));
+create policy "Editors can create settings" on public.workspace_settings
+for insert to authenticated with check (
+  created_by=(select auth.uid()) and updated_by=(select auth.uid())
+  and exists(select 1 from public.workspace_members wm where wm.workspace_id=workspace_id and wm.user_id=(select auth.uid()) and wm.role in ('owner','admin','editor'))
+);
+create policy "Editors can update settings" on public.workspace_settings
+for update to authenticated using (
+  exists(select 1 from public.workspace_members wm where wm.workspace_id=workspace_id and wm.user_id=(select auth.uid()) and wm.role in ('owner','admin','editor'))
+) with check (
+  updated_by=(select auth.uid())
+  and exists(select 1 from public.workspace_members wm where wm.workspace_id=workspace_id and wm.user_id=(select auth.uid()) and wm.role in ('owner','admin','editor'))
+);
+grant select,insert,update on public.workspace_settings to authenticated;
+create or replace function public.update_workspace_setting_if_version(
+  p_workspace_id uuid,p_setting_key text,p_expected_version bigint,p_value jsonb
+)
+returns setof public.workspace_settings language sql security invoker
+set search_path=pg_catalog,public
+as $update_workspace_setting$
+update public.workspace_settings set value=p_value,version=version+1,updated_by=auth.uid(),updated_at=now()
+where workspace_id=p_workspace_id and setting_key=p_setting_key and version=p_expected_version
+returning *;
+$update_workspace_setting$;
+revoke all on function public.update_workspace_setting_if_version(uuid,text,bigint,jsonb) from public;
+grant execute on function public.update_workspace_setting_if_version(uuid,text,bigint,jsonb) to authenticated;
