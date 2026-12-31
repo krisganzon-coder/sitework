@@ -378,3 +378,27 @@ test("upgrades existing version-one IndexedDB jobs without losing them", async (
     });
   }
 });
+
+test("already-synced local jobs are not re-queued on the next manual sync", async () => {
+  const storage = createStorage(memoryAdapter(), null);
+  await storage.init();
+  await storage.saveJob("Synced once", { F: {}, photos: [] });
+  const item = (await storage.listSyncQueue())[0];
+  assert.equal(await storage.recordRemoteJob("Synced once", "remote-1", 1, 1), true);
+  assert.equal(await storage.acknowledgeSyncQueueItem(item.id, 1), true);
+  await storage.queueAllJobsForSync();
+  assert.equal((await storage.listSyncQueue()).length, 0);
+  await storage.saveJob("Synced once", { F: { note: "new edit" }, photos: [] });
+  assert.equal((await storage.listSyncQueue())[0].localVersion, 2);
+});
+
+test("remote checkpoint survives a concurrent local edit without marking it synced", async () => {
+  const storage = createStorage(memoryAdapter(), null);
+  await storage.init();
+  await storage.saveJob("Concurrent edit", { F: { note: "first" }, photos: [] });
+  await storage.saveJob("Concurrent edit", { F: { note: "second" }, photos: [] });
+  assert.equal(await storage.recordRemoteJob("Concurrent edit", "remote-2", 4, 1), false);
+  const record = await storage.getJobRecord("Concurrent edit");
+  assert.equal(record.remoteVersion, 4);
+  assert.notEqual(record.syncedLocalVersion, record.version);
+});
