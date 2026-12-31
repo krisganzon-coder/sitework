@@ -23,6 +23,9 @@ test("job writes are membership-scoped and preserve optimistic versions", () => 
   assert.match(schema, /editors can update jobs[\s\S]*?with check/i);
   assert.match(schema, /updated_by = \(select auth\.uid\(\)\)/i);
   assert.match(schema, /unique \(id, workspace_id\)/i);
+  assert.match(schema, /function public\.update_job_if_version/i);
+  assert.match(schema, /version = version \+ 1/i);
+  assert.match(schema, /revoke all on function public\.update_job_if_version/i);
 });
 
 test("attachment storage is private and constrained by membership", () => {
