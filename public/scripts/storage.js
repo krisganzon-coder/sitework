@@ -117,7 +117,7 @@
       const queueId = "job:" + (record.localId || name);
       const queued = await adapter.get("syncQueue", queueId);
       await adapter.put("syncQueue", {
-        id: queueId, entity: "job", localId: record.localId || name, name: name,
+        id: queueId, entity: "job", localId: record.localId || name, localVersion: record.version || 1, name: name,
         remoteId: record.remoteId || null, operation: "delete",
         createdAt: queued ? queued.createdAt : new Date().toISOString(),
         updatedAt: new Date().toISOString(),
