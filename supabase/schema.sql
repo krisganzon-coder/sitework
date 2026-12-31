@@ -428,7 +428,10 @@ select exists(select 1 from public.workspace_members wm where wm.workspace_id=p_
 $is_workspace_manager$;
 revoke all on function private.is_workspace_manager(uuid) from public;
 grant execute on function private.is_workspace_manager(uuid) to authenticated;
-create policy "Workspace managers can read workspace memberships" on public.workspace_members for select to authenticated using ((select private.is_workspace_manager(workspace_id)));
+drop policy if exists "Members can read their own membership" on public.workspace_members;
+drop policy if exists "Workspace managers can read workspace memberships" on public.workspace_members;
+create policy "Members and workspace managers can read memberships" on public.workspace_members for select to authenticated
+using (user_id = (select auth.uid()) or (select private.is_workspace_manager(workspace_id)));
 
 create or replace function private.add_workspace_member_by_email(p_workspace_id uuid,p_email text,p_role text)
 returns uuid language plpgsql security definer set search_path=pg_catalog,public,auth
@@ -444,7 +447,7 @@ if p_role='admin' and v_actor<>v_owner then raise exception 'Only the workspace 
 select id into v_member from auth.users where lower(email)=v_email and deleted_at is null limit 1;
 if v_member is null then raise exception 'No existing Sitework account uses that email. Ask them to sign in first.'; end if;
 if v_member=v_owner then raise exception 'The workspace owner already has owner access'; end if;
-insert into public.workspace_members(workspace_id,user_id,role,member_email) values(p_workspace_id,v_member,p_role,v_email)
+insert into\n public.workspace_members(workspace_id,user_id,role,member_email) values(p_workspace_id,v_member,p_role,v_email)
 on conflict(workspace_id,user_id) do update set role=excluded.role,member_email=excluded.member_email;
 return v_member;
 end;
