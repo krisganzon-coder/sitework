@@ -461,3 +461,10 @@ test("remote deletion removes only the matching clean local job and its blobs", 
   assert.equal(await storage.getPhotoBlob(record.photoIds[0].id), null);
   assert.equal((await storage.listSyncQueue()).length, 0);
 });
+
+test("stores cloud sync checkpoints in IndexedDB metadata", async () => {
+  const storage = createStorage(memoryAdapter(), null);
+  await storage.init();
+  await storage.setSyncMeta("setting:fst-role", { value: "S", remoteVersion: 2 });
+  assert.deepEqual(await storage.getSyncMeta("setting:fst-role"), { value: "S", remoteVersion: 2 });
+});
