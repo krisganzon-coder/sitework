@@ -180,13 +180,14 @@
 
     async function recordRemoteJob(name, remoteId, remoteVersion, expectedVersion) {
       const record = await adapter.get("jobs", name);
-      if (!record || record.version !== expectedVersion) return false;
+      if (!record) return false;
+      const unchanged = record.version === expectedVersion;
       record.remoteId = remoteId;
       record.remoteVersion = remoteVersion;
-      record.syncedLocalVersion = expectedVersion;
+      if (unchanged) record.syncedLocalVersion = expectedVersion;
       record.lastRemoteSyncAt = new Date().toISOString();
       await adapter.put("jobs", record);
-      return true;
+      return unchanged;
     }
 
     async function acknowledgeSyncQueueItem(id, expectedVersion) {
