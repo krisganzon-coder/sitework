@@ -483,6 +483,21 @@
       if(rows.error)throw rows.error;
       return(rows.data||[]).map(row=>({...row,role:(memberships.data.find(m=>m.workspace_id===row.id)||{}).role||"viewer"}));
     }
+    async function createWorkspace(name){
+      const title=String(name||"").trim();
+      if(!title||title.length>120)throw new Error("Enter a workspace name up to 120 characters.");
+      const user=await currentUser(),sb=await getClient(),storage=getStorage();
+      const created=await sb.from("workspaces").insert({name:title,owner_id:user.id}).select("id").single();
+      if(created.error)throw created.error;
+      const joined=await sb.from("workspace_members").insert({workspace_id:created.data.id,user_id:user.id,role:"owner",member_email:user.email||null});
+      if(joined.error)throw joined.error;
+      await storage.setItem("sitework-cloud-workspace-id",created.data.id);
+      await storage.removeItem("sitework-cloud-project-id");
+      await ensureWorkspace(sb,user,storage);
+      await refreshWorkspaces();await refreshTeam();
+      status("Workspace created. Sync now to add local jobs to this workspace.");
+      return created.data.id;
+    }
     async function selectWorkspace(workspaceId){
       const storage=getStorage(),workspaces=await listWorkspaces();
       if(!workspaces.some(item=>item.id===workspaceId))throw new Error("You do not have access to that workspace.");
@@ -502,6 +517,12 @@
       list.forEach(item=>{const option=doc.createElement("option");option.value=item.id;option.textContent=item.name+" ("+item.role+")";option.selected=item.id===selected;select.appendChild(option)});
       select.addEventListener("change",()=>selectWorkspace(select.value).catch(error=>status(error.message,"warn")));
       label.appendChild(select);panel.appendChild(label);
+      const createForm=doc.createElement("form");createForm.id="cloud-workspace-create";createForm.className="row";
+      const nameInput=doc.createElement("input");nameInput.type="text";nameInput.maxLength=120;nameInput.placeholder="New workspace name";nameInput.required=true;
+      const createButton=doc.createElement("button");createButton.type="submit";createButton.className="btn";createButton.textContent="Create workspace";
+      createForm.append(nameInput,createButton);
+      createForm.addEventListener("submit",async event=>{event.preventDefault();createButton.disabled=true;try{await createWorkspace(nameInput.value);nameInput.value=""}catch(error){status(error.message||"Could not create workspace.","warn")}finally{createButton.disabled=false}});
+      panel.appendChild(createForm);
       return list;
     }
     async function refreshTeam(){
@@ -511,12 +532,13 @@
       const sb=await getClient(),result=await sb.from("workspace_members").select("user_id,member_email,role,created_at").eq("workspace_id",workspaceId);
       if(result.error){panel.textContent="Team management is available to workspace owners and admins.";return[];}
       panel.replaceChildren();
+      const user=await currentUser(),own=(result.data||[]).find(member=>member.user_id===user.id),isOwner=own&&own.role==="owner";
       (result.data||[]).forEach(member=>{
         const row=doc.createElement("div");row.className="cloud-team-member";
         const info=doc.createElement("span");info.textContent=(member.member_email||member.user_id)+" — "+member.role;row.appendChild(info);
-        if(member.role!=="owner"){
+        if(member.role!=="owner"&&(member.role!=="admin"||isOwner)){
           const role=doc.createElement("select");
-          ["admin","editor","viewer"].forEach(value=>{const option=doc.createElement("option");option.value=value;option.textContent=value;option.selected=value===member.role;role.appendChild(option)});
+          (isOwner?["admin","editor","viewer"]:["editor","viewer"]).forEach(value=>{const option=doc.createElement("option");option.value=value;option.textContent=value;option.selected=value===member.role;role.appendChild(option)});
           role.addEventListener("change",async()=>{try{const changed=await sb.rpc("update_workspace_member_role",{p_workspace_id:workspaceId,p_user_id:member.user_id,p_role:role.value});if(changed.error)throw changed.error;await refreshTeam();status("Member role updated.")}catch(error){status(error.message||"Could not update member role.","warn")}});
           const remove=doc.createElement("button");remove.type="button";remove.className="btn";remove.textContent="Remove";
           remove.addEventListener("click",async()=>{if(!root.confirm||root.confirm("Remove this member from the workspace?")){try{const response=await sb.rpc("remove_workspace_member",{p_workspace_id:workspaceId,p_user_id:member.user_id});if(response.error)throw response.error;await refreshTeam();status("Member removed.")}catch(error){status(error.message||"Could not remove member.","warn")}}});
@@ -524,7 +546,6 @@
         }
         panel.appendChild(row);
       });
-      const user=await currentUser(),own=(result.data||[]).find(member=>member.user_id===user.id);
       const addForm=el("cloud-team-add");if(addForm)addForm.hidden=!(own&&["owner","admin"].includes(own.role));
       return result.data||[];
     }
@@ -578,7 +599,7 @@
         finally{sync.disabled=false}
       });
     }
-    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,performSyncNow,pullRemoteJobs,syncWorkspaceSettings,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,scheduleBackgroundSync,isConfigured:configured};
+    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,performSyncNow,pullRemoteJobs,syncWorkspaceSettings,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,createWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,scheduleBackgroundSync,isConfigured:configured};
   }
   return{createController};
 });
