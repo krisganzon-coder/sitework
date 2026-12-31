@@ -12,6 +12,7 @@ on:
     paths:
       - "supabase/functions/growth-orchestrator/**"
       - "growth/**"
+      - "supabase/functions/growth-approval-review/**"
 
 jobs:
   deno-check:
