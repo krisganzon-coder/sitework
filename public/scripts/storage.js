@@ -139,6 +139,44 @@
       return adapter.get("jobs", name);
     }
 
+    async function getJobByLocalId(localId) {
+      const jobs = await listJobs();
+      return jobs.find(job => job.localId === localId) || null;
+    }
+
+    async function applyRemoteJob(remote, attachments) {
+      if (!remote || !remote.local_id || !remote.name) throw new Error("A remote job requires a stable local ID and name.");
+      const previous = await getJobByLocalId(remote.local_id);
+      const name = previous ? previous.name : String(remote.name);
+      const photoIds = [];
+      for (const attachment of attachments || []) {
+        if (!attachment || !attachment.blob) continue;
+        const id = attachment.id || makeId();
+        await adapter.put("photos", { id: id, blob: attachment.blob, type: attachment.blob.type || attachment.contentType });
+        photoIds.push({ id: id, caption: attachment.caption || attachment.fileName || "" });
+      }
+      const record = {
+        name: name, localId: remote.local_id,
+        version: previous ? (previous.version || 1) + 1 : 1,
+        updatedAt: remote.updated_at || new Date().toISOString(),
+        state: clone(remote.payload || {}), photoIds: photoIds,
+        remoteId: remote.id, remoteVersion: remote.version,
+        syncedLocalVersion: previous ? (previous.version || 1) + 1 : 1,
+        syncedAt: new Date().toISOString()
+      };
+      if (record.state && Array.isArray(record.state.photos)) record.state.photos = [];
+      await adapter.put("jobs", record);
+      const queueId = "job:" + remote.local_id;
+      const queued = await adapter.get("syncQueue", queueId);
+      if (queued && queued.status === "conflict") await adapter.delete("syncQueue", queueId);
+      for (const oldRef of (previous && previous.photoIds) || []) {
+        const oldId = typeof oldRef === "string" ? oldRef : oldRef.id;
+        if (!photoIds.some(ref => ref.id === oldId)) await adapter.delete("photos", oldId);
+      }
+      return record;
+    }
+
+
     async function queueAllJobsForSync() {
       const jobs = await listJobs();
       let queuedCount = 0;
@@ -475,6 +513,8 @@
       setItem: setItem,
       listSyncQueue: listSyncQueue,
       getJobRecord: getJobRecord,
+      getJobByLocalId: getJobByLocalId,
+      applyRemoteJob: applyRemoteJob,
       queueAllJobsForSync: queueAllJobsForSync,
       markJobSynced: markJobSynced,
       recordRemoteJob: recordRemoteJob,
