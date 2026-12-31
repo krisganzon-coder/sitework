@@ -402,3 +402,45 @@ test("remote checkpoint survives a concurrent local edit without marking it sync
   assert.equal(record.remoteVersion, 4);
   assert.notEqual(record.syncedLocalVersion, record.version);
 });
+
+test("downloads a remote job into IndexedDB without queuing an upload", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  const blob = new Blob(["remote-photo"], { type: "image/jpeg" });
+  const remote = {
+    id: "remote-job-1", local_id: "stable-local-id", name: "Remote bridge",
+    version: 7, updated_at: "2026-12-31T00:00:00.000Z",
+    payload: { fields: { note: "from cloud" }, photos: [] }
+  };
+  const record = await storage.applyRemoteJob(remote, [
+    { id: "remote-attachment-1", blob, fileName: "site-photo.jpg" }
+  ]);
+  assert.equal(record.localId, "stable-local-id");
+  assert.equal(record.remoteId, "remote-job-1");
+  assert.equal(record.remoteVersion, 7);
+  assert.equal(record.syncedLocalVersion, record.version);
+  assert.equal(record.state.fields.note, "from cloud");
+  assert.equal(record.photoIds.length, 1);
+  assert.equal((await storage.getPhotoBlob("remote-attachment-1")).size, blob.size);
+  assert.equal((await storage.listSyncQueue()).length, 0);
+});
+
+test("remote refresh updates the matching local job and removes replaced photo blobs", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  await storage.saveJob("Existing bridge", { F: { note: "old" }, photos: [{ d: PHOTO, c: "Old image" }] });
+  const local = await storage.getJobRecord("Existing bridge");
+  const oldPhotoId = local.photoIds[0].id;
+  const remote = {
+    id: "remote-job-2", local_id: local.localId, name: "Existing bridge",
+    version: 3, payload: { F: { note: "updated from cloud" }, photos: [] }
+  };
+  const record = await storage.applyRemoteJob(remote, []);
+  assert.equal(record.name, "Existing bridge");
+  assert.equal(record.state.F.note, "updated from cloud");
+  assert.equal(record.remoteVersion, 3);
+  assert.equal(await storage.getPhotoBlob(oldPhotoId), null);
+  assert.equal((await storage.listSyncQueue()).length, 0);
+});
