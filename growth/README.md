@@ -14,7 +14,7 @@ This directory defines the global AI-led marketing, sales, onboarding, deploymen
 
 - Agent registry: `agents.json`
 - Workflow and event contracts: `workflows.md`
-- Hosted database schema: Supabase migrations `sitework_ai_growth_organization`, `sitework_growth_service_views`, and `sitework_growth_foreign_key_indexes`
+- Hosted database schema: Supabase migrations `sitework_ai_growth_organization`, `sitework_growth_service_views`, and `sitework_growth_foreign_key_indexes`, and `sitework_growth_audit_view_read_insert_only`
 - Backend function scaffolds: `../supabase/functions/growth-orchestrator/index.ts` and `../supabase/functions/growth-approval-review/index.ts` (not deployed; secrets are not configured)
 - SQL source snapshots: `../supabase/schema/growth_ai_organization.sql`, `../supabase/schema/growth_service_views.sql`, and `../supabase/schema/growth_foreign_key_indexes.sql`
 
@@ -69,7 +69,7 @@ POST `/functions/v1/growth-approval-review` with `workspace_id`, `approval_id`, 
 - User JWT is validated before the server uses service-role access.
 - Workspace owner/admin membership is checked server-side.
 - Approval actions are stored pending; there is no agent endpoint to execute an approval.
-- Audit log is append-only for the service role.
+- Audit log is append-only for the service role; the public service view is insert/select only.
 - Do not place service-role credentials in web, mobile, or desktop builds.
 
 ## Deployment and verification still required
