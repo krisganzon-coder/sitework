@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, phase-3-cloud-sync]
   push:
-    branches: [main, phase-1-foundation]
+    branches: [main, phase-1-foundation, phase-3-liquid-glass-ui]
 
 jobs:
   verify:
