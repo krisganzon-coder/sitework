@@ -44,7 +44,7 @@ td input{padding:6px;margin:0;min-width:84px}
 td:first-child,th:first-child{text-align:left}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:7px;font:inherit;font-size:.9rem;cursor:pointer}
-.note{font-size:.82rem;color:var(--mute);margin:8px 0 0}
+.note{font-size:.82rem;color:var(--mute);margin:8px 0 0}.cloud-team{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.cloud-team-member{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.cloud-team-member span{overflow-wrap:anywhere;font-size:.86rem}.cloud-team-member select,.cloud-team select{width:auto;min-height:36px}.cloud-team .btn{padding:8px 12px;font-size:.8rem}.cloud-conflict{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;overflow-wrap:anywhere}.cloud-conflict h4{margin:0 0 8px}.cloud-conflict p{font-size:.82rem;line-height:1.45;color:var(--mute);white-space:pre-wrap}
 html{font-size:var(--fs,18px)}body{font-size:1rem}
 nav button{padding:12px 16px;min-height:48px;font-size:1rem}
 .btn{min-height:48px;font-size:1rem;padding:11px 16px}
@@ -355,6 +355,18 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <h2>Pipe flow (Manning, full bore)</h2><div class='grid' id='g-pp'></div><div class='out' id='o-pp'></div>
 <p class='note'>Check stair dimensions, roof design and drainage capacity against your local building code and the engineer's design.</p>
 </section>
+<section id='t-account'>
+<h2>Optional cloud account</h2>
+<p class="note">Accounts are optional. Sitework works offline without signing in, and signing in never uploads your jobs or photos.</p>
+<p class="note" id="cloud-signed-in">Not signed in</p>
+<form id="cloud-signin"><label>Email for a secure sign-in link<input id="cloud-email" type="email" autocomplete="email" placeholder="you@example.com" required></label><div class="row"><button class="btn" type="submit">Email me a sign-in link</button></div></form>
+<button class="btn" id="cloud-signout" type="button" hidden>Sign out</button>
+<label id="cloud-sync-label" hidden><input id="cloud-sync-consent" type="checkbox" style="width:auto;min-height:auto"> Allow cloud sync when the sync feature is available</label>
+<div class="row"><button class="btn" id="cloud-save-consent" type="button" hidden>Save sync preference</button><button class="btn" id="cloud-sync-now" type="button" hidden>Sync now</button></div>
+<p class="note" id="cloud-status" role="status" aria-live="polite">Checking optional cloud account configuration…</p>
+<p class="note" id="cloud-email-provider-status">Email provider: Resend. SMTP setup and domain verification are pending; sign-in links and invitations may not be deliverable until email delivery is configured.</p>
+<p class="note">Sync is opt-in. Signing in alone never transfers local data. When enabled, Sitework syncs while online; you can also press Sync now.</p><div id="cloud-workspaces"></div><section id="cloud-team" class="cloud-team"><h3>Workspace team</h3><p class="note">Invite someone by email. They join after signing in with the invited email address.</p><form id="cloud-team-add" hidden><input id="cloud-team-email" type="email" placeholder="Invitee email" required><select id="cloud-team-role"><option value="editor">Editor</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button class="btn" type="submit">Send invitation</button></form><div id="cloud-team-members"></div></section><div id="cloud-conflicts" aria-live="polite"><h3>Sync conflicts (0)</h3><p class="note">No unresolved conflicts.</p></div>
+</section>
 <section id='t-home'>
 <h2 style='font-size:1.6rem;margin-bottom:6px'>What do you want to do today?</h2>
 <p class='note' style='font-size:1rem'>Pick your job to see only the tools you need.</p>
@@ -382,6 +394,8 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <script defer src="scripts/geo.js"></script>
 <script defer src="scripts/storage.js"></script>
 <script defer src="scripts/sitework-app.js"></script>
+<script defer src="scripts/cloud.js"></script>
+<script>window.SITEWORK_SUPABASE_CONFIG={url:"%VITE_SUPABASE_URL%",publishableKey:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
 
 </body>
 </html>
