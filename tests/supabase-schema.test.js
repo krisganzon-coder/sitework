@@ -60,19 +60,23 @@ test("cloud schema indexes foreign-key access paths", () => {
 });
 
 test("workspace membership management is server-authorized", () => {
-  assert.match(schema, /function private\\.is_workspace_manager/i);
-  assert.match(schema, /function private\\.add_workspace_member_by_email/i);
-  assert.match(schema, /function public\\.add_workspace_member_by_email/i);
-  assert.match(schema, /function public\\.update_workspace_member_role/i);
-  assert.match(schema, /function public\\.remove_workspace_member/i);
-  assert.match(schema, /only the workspace owner can assign admin/i);
-  assert.match(schema, /the workspace owner cannot be removed/i);
+  for (const fragment of [
+    "function private.is_workspace_manager",
+    "function private.add_workspace_member_by_email",
+    "function public.add_workspace_member_by_email",
+    "function public.update_workspace_member_role",
+    "function public.remove_workspace_member",
+    "Only the workspace owner can assign admin",
+    "The workspace owner cannot be removed"
+  ]) assert.ok(schema.toLowerCase().includes(fragment.toLowerCase()), "missing schema fragment: " + fragment);
 });
 
 test("workspace settings sync is allowlisted and versioned", () => {
-  assert.match(schema, /create table if not exists public\\.workspace_settings/i);
-  assert.match(schema, /setting_key text not null check \\(setting_key in \\('fst-role','fst-big','fst-crs','fst-brand'\\)\\)/i);
-  assert.match(schema, /function public\\.update_workspace_setting_if_version/i);
-  assert.match(schema, /version=version\\+1/i);
-  assert.match(schema, /alter table public\\.workspace_settings enable row level security/i);
+  for (const fragment of [
+    "create table if not exists public.workspace_settings",
+    "setting_key text not null check (setting_key in ('fst-role','fst-big','fst-crs','fst-brand'))",
+    "function public.update_workspace_setting_if_version",
+    "version=version+1",
+    "alter table public.workspace_settings enable row level security"
+  ]) assert.ok(schema.toLowerCase().includes(fragment.toLowerCase()), "missing schema fragment: " + fragment);
 });
