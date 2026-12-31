@@ -118,7 +118,7 @@
       const queued = await adapter.get("syncQueue", queueId);
       await adapter.put("syncQueue", {
         id: queueId, entity: "job", localId: record.localId || name, localVersion: record.version || 1, name: name,
-        remoteId: record.remoteId || null, operation: "delete",
+        remoteId: record.remoteId || null, remoteVersion: record.remoteVersion || null, operation: "delete",
         createdAt: queued ? queued.createdAt : new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         attempts: queued ? queued.attempts : 0, nextAttemptAt: 0, lastError: null
@@ -175,6 +175,22 @@
       return true;
     }
 
+    async function recordRemoteJob(name, remoteId, remoteVersion, expectedVersion) {
+      const record = await adapter.get("jobs", name);
+      if (!record || record.version !== expectedVersion) return false;
+      record.remoteId = remoteId;
+      record.remoteVersion = remoteVersion;
+      record.lastRemoteSyncAt = new Date().toISOString();
+      await adapter.put("jobs", record);
+      return true;
+    }
+
+    async function acknowledgeSyncQueueItem(id, expectedVersion) {
+      const queued = await adapter.get("syncQueue", id);
+      if (!queued || queued.localVersion !== expectedVersion) return false;
+      await adapter.delete("syncQueue", id);
+      return true;
+    }
     async function listSyncQueue() {
       return (await adapter.getAll("syncQueue")).sort((a, b) =>
         String(a.createdAt).localeCompare(String(b.createdAt)));
@@ -454,6 +470,8 @@
       getJobRecord: getJobRecord,
       queueAllJobsForSync: queueAllJobsForSync,
       markJobSynced: markJobSynced,
+      recordRemoteJob: recordRemoteJob,
+      acknowledgeSyncQueueItem: acknowledgeSyncQueueItem,
       updateSyncQueueItem: updateSyncQueueItem,
       removeSyncQueueItem: removeSyncQueueItem,
       saveSyncConflict: saveSyncConflict,
