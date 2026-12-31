@@ -14,9 +14,9 @@ This directory defines the global AI-led marketing, sales, onboarding, deploymen
 
 - Agent registry: `agents.json`
 - Workflow and event contracts: `workflows.md`
-- Hosted database schema: Supabase migration `sitework_ai_growth_organization`
-- Backend function scaffold: `../supabase/functions/growth-orchestrator/index.ts`
-- SQL source snapshot: `../supabase/schema/growth_ai_organization.sql`
+- Hosted database schema: Supabase migrations `sitework_ai_growth_organization`, `sitework_growth_service_views`, and `sitework_growth_foreign_key_indexes`
+- Backend function scaffold: `../supabase/functions/growth-orchestrator/index.ts` (not deployed; secrets are not configured)
+- SQL source snapshots: `../supabase/schema/growth_ai_organization.sql`, `../supabase/schema/growth_service_views.sql`, and `../supabase/schema/growth_foreign_key_indexes.sql`
 
 ## Integrations
 
@@ -61,8 +61,9 @@ The caller must have a valid Supabase user session and be an owner/admin of the 
 ## Data protection
 
 - CRM records live in `growth`, not in public Sitework job tables.
-- The `growth` schema is not exposed to browser roles.
-- Only `service_role` can access it, from trusted server-side code.
+- The `growth` schema is not exposed through the Data API.
+- Restricted `public.growth_*` views use `security_invoker = true` and grant access only to `service_role`, allowing the Edge Function to use the standard Data API without exposing CRM data to browser roles.
+- Only trusted server-side code may use the service-role credential.
 - User JWT is validated before the server uses service-role access.
 - Workspace owner/admin membership is checked server-side.
 - Approval actions are stored pending; there is no agent endpoint to execute an approval.
@@ -78,4 +79,4 @@ The caller must have a valid Supabase user session and be an owner/admin of the 
 5. Add the approvals UI and admin reporting surface.
 6. Wire the website lead form and CRM events.
 7. Connect approved email, ads, calendar, and billing providers individually.
-8. Generate a CLI-created timestamped migration file for reproducible local resets; the hosted migration is already applied.
+8. Generate CLI-created timestamped migration files for reproducible local resets; the hosted migrations are already applied.
