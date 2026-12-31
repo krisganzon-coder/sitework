@@ -355,6 +355,17 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <h2>Pipe flow (Manning, full bore)</h2><div class='grid' id='g-pp'></div><div class='out' id='o-pp'></div>
 <p class='note'>Check stair dimensions, roof design and drainage capacity against your local building code and the engineer's design.</p>
 </section>
+<section id='t-account'>
+<h2>Optional cloud account</h2>
+<p class="note">Accounts are optional. Sitework works offline without signing in, and signing in never uploads your jobs or photos.</p>
+<p class="note" id="cloud-signed-in">Not signed in</p>
+<form id="cloud-signin"><label>Email for a secure sign-in link<input id="cloud-email" type="email" autocomplete="email" placeholder="you@example.com" required></label><div class="row"><button class="btn" type="submit">Email me a sign-in link</button></div></form>
+<button class="btn" id="cloud-signout" type="button" hidden>Sign out</button>
+<label id="cloud-sync-label" hidden><input id="cloud-sync-consent" type="checkbox" style="width:auto;min-height:auto"> Allow cloud sync when the sync feature is available</label>
+<div class="row"><button class="btn" id="cloud-save-consent" type="button" hidden>Save sync preference</button></div>
+<p class="note" id="cloud-status" role="status" aria-live="polite">Checking optional cloud account configuration…</p>
+<p class="note">Cloud sync is not active in this phase. Your preference is stored locally; no jobs, settings, or photos are uploaded.</p>
+</section>
 <section id='t-home'>
 <h2 style='font-size:1.6rem;margin-bottom:6px'>What do you want to do today?</h2>
 <p class='note' style='font-size:1rem'>Pick your job to see only the tools you need.</p>
@@ -382,6 +393,8 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 <script defer src="scripts/geo.js"></script>
 <script defer src="scripts/storage.js"></script>
 <script defer src="scripts/sitework-app.js"></script>
+<script defer src="scripts/cloud.js"></script>
+<script>window.SITEWORK_SUPABASE_CONFIG={url:"%VITE_SUPABASE_URL%",publishableKey:"%VITE_SUPABASE_PUBLISHABLE_KEY%"};</script>
 
 </body>
 </html>
