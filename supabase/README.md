@@ -25,10 +25,10 @@ The consolidated schema is in `schema.sql`. The repository still needs CLI-gener
 
 1. Vercel now has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for production, preview and development. Use a publishable key only; never place a secret or service-role key in client bundles.
 2. Set the Supabase Auth Site URL and allowed redirect URLs for the deployed web origin and the mobile/desktop callback URLs.
-3. Configure custom SMTP and verify magic-link email delivery in Supabase Auth before production.
+3. Configure Resend as the custom SMTP provider and verify magic-link email delivery in Supabase Auth before production.
 4. Test sign-in, invitation acceptance, team permissions and cross-device sync in real browsers/devices after Auth settings are applied.
 
-Vercel client variables have been configured and a Phase 3 preview redeployment completed successfully. Supabase Auth redirect URLs and custom SMTP remain unconfigured. The app remains offline-capable regardless of cloud availability.
+Vercel client variables have been configured and a Phase 3 preview redeployment completed successfully. Supabase Auth redirect URLs and custom SMTP remain unconfigured. Resend has been selected as the email provider, but its sending domain, DNS verification and SMTP credentials have not yet been supplied or configured. The app remains offline-capable regardless of cloud availability.
 
 ## Data model
 
@@ -49,7 +49,7 @@ All public application tables have RLS enabled. The private helper functions use
 - Users can create and switch workspaces. Owners and admins can invite an email address, change permitted roles, and remove members.
 - Invitations are stored server-side with the requested role. Sitework requests a Supabase magic-link sign-in email for the invitee; after the invitee signs in with that same email, an authenticated RPC accepts the invitation and creates the membership.
 - Invitation rows are not directly readable or writable through the Data API. Only manager-validated creation and authenticated email-matched acceptance RPCs are exposed.
-- The invitation flow uses Supabase Auth email delivery. Configure custom SMTP and verify redirect URLs before production; the default email service has sending limits.
+- The invitation flow uses Supabase Auth email delivery. Resend is the selected SMTP provider, but delivery remains pending until a sending domain is verified and SMTP credentials are configured. Verify redirect URLs before production; the default email service has sending limits.
 - Viewers can download workspace data but cannot upload queued jobs or edit workspace settings.
 
 ## Storage
