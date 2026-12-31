@@ -15,7 +15,7 @@ This directory defines the global AI-led marketing, sales, onboarding, deploymen
 - Agent registry: `agents.json`
 - Workflow and event contracts: `workflows.md`
 - Hosted database schema: Supabase migrations `sitework_ai_growth_organization`, `sitework_growth_service_views`, and `sitework_growth_foreign_key_indexes`
-- Backend function scaffold: `../supabase/functions/growth-orchestrator/index.ts` (not deployed; secrets are not configured)
+- Backend function scaffolds: `../supabase/functions/growth-orchestrator/index.ts` and `../supabase/functions/growth-approval-review/index.ts` (not deployed; secrets are not configured)
 - SQL source snapshots: `../supabase/schema/growth_ai_organization.sql`, `../supabase/schema/growth_service_views.sql`, and `../supabase/schema/growth_foreign_key_indexes.sql`
 
 ## Integrations
@@ -57,6 +57,8 @@ POST `/functions/v1/growth-orchestrator`
 ```
 
 The caller must have a valid Supabase user session and be an owner/admin of the specified workspace. The response is a structured agent report and a list of pending approval IDs, if the agent proposed actions. The function does not execute external side effects.
+
+POST `/functions/v1/growth-approval-review` with `workspace_id`, `approval_id`, and `decision` (`approved` or `rejected`) to record a human decision. This endpoint only records the decision; it does not execute the proposed action.
 
 ## Data protection
 
