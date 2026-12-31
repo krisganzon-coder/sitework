@@ -432,6 +432,9 @@ test("remote refresh updates the matching local job and removes replaced photo b
   await storage.init();
   await storage.saveJob("Existing bridge", { F: { note: "old" }, photos: [{ d: PHOTO, c: "Old image" }] });
   const local = await storage.getJobRecord("Existing bridge");
+  const queued = (await storage.listSyncQueue())[0];
+  await storage.acknowledgeSyncQueueItem(queued.id, queued.localVersion);
+  await storage.recordRemoteJob(local.name, "remote-job-2", 1, local.version);
   const oldPhotoId = local.photoIds[0].id;
   const remote = {
     id: "remote-job-2", local_id: local.localId, name: "Existing bridge",
