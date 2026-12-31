@@ -313,11 +313,11 @@
         await storage.setItem(key,JSON.stringify(merged));
       }else await storage.setItem(key,value===null?"":String(value));
     }
-    async function saveSettingConflict(storage,key,localValue,remote){
+    async function saveSettingConflict(storage,key,localValue,remote,workspaceId){
       const conflicts=await storage.listSyncConflicts();
       const duplicate=conflicts.find(item=>item.status!=="resolved"&&item.entity==="setting"&&item.localId==="setting:"+key&&item.remote&&item.remote.version===remote.version);
       if(duplicate)return duplicate;
-      return storage.saveSyncConflict({id:makeId(),entity:"setting",localId:"setting:"+key,local:{key:key,value:localValue},remote:{id:remote.id,version:remote.version,value:remote.value,setting_key:key}});
+      return storage.saveSyncConflict({id:makeId(),entity:"setting",localId:"setting:"+key,local:{key:key,value:localValue},remote:{id:remote.id,version:remote.version,value:remote.value,setting_key:key,workspaceId:workspaceId}});
     }
     async function syncWorkspaceSettings(sb,storage,workspaceId,user,role){
       const listed=await sb.from("workspace_settings").select("*").eq("workspace_id",workspaceId);
@@ -340,7 +340,7 @@
         if(!checkpoint){
           if(localValue===null){await applyCloudSetting(storage,key,remote.value);downloaded++;await storage.setSyncMeta("setting:"+key,{value:remote.value,remoteVersion:remote.version})}
           else if(settingEqual(localValue,remote.value))await storage.setSyncMeta("setting:"+key,{value:localValue,remoteVersion:remote.version});
-          else{await saveSettingConflict(storage,key,localValue,remote);conflicts++}
+          else{await saveSettingConflict(storage,key,localValue,remote,workspaceId);conflicts++}
           continue;
         }
         const localChanged=!settingEqual(localValue,checkpoint.value),remoteChanged=remote.version!==checkpoint.remoteVersion;
@@ -353,7 +353,7 @@
           if(!row){
             const latest=await sb.from("workspace_settings").select("*").eq("workspace_id",workspaceId).eq("setting_key",key).maybeSingle();
             if(latest.error)throw latest.error;
-            if(latest.data){await saveSettingConflict(storage,key,localValue,latest.data);conflicts++}
+            if(latest.data){await saveSettingConflict(storage,key,localValue,latest.data,workspaceId);conflicts++}
             continue;
           }
           uploaded++;await storage.setSyncMeta("setting:"+key,{value:localValue,remoteVersion:row.version});
@@ -374,7 +374,7 @@
         const key=conflict.local&&conflict.local.key||String(conflict.localId||"").replace(/^setting:/,"");
         if(!CLOUD_SETTING_KEYS.includes(key)||!remote||!remote.id)throw new Error("The setting conflict is incomplete; neither value was changed.");
         if(resolution==="local"){
-          const updated=await sb.rpc("update_workspace_setting_if_version",{p_workspace_id:getStorage().getItem("sitework-cloud-workspace-id"),p_setting_key:key,p_expected_version:remote.version,p_value:conflict.local.value});
+          const updated=await sb.rpc("update_workspace_setting_if_version",{p_workspace_id:remote.workspaceId||getStorage().getItem("sitework-cloud-workspace-id"),p_setting_key:key,p_expected_version:remote.version,p_value:conflict.local.value});
           if(updated.error)throw updated.error;
           const row=Array.isArray(updated.data)?updated.data[0]:updated.data;
           if(!row)throw new Error("The cloud setting changed again. Sync to review the newer conflict.");
@@ -451,7 +451,8 @@
       await storage.queueAllJobsForSync();
       const queue=await storage.listSyncQueue();
       let synced=0,conflicts=0,failed=0,waiting=0;
-      for(const item of queue){
+      if(workspace.role==="viewer")waiting=queue.length;
+      else for(const item of queue){
         if(item.status==="conflict"){conflicts++;continue}
         if(item.nextAttemptAt&&item.nextAttemptAt>Date.now()){waiting++;continue}
         try{
