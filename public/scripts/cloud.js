@@ -66,6 +66,7 @@
         const consent=el("cloud-sync-consent");
         if(consent)consent.checked=syncConsent;
         setAccount(user);
+        if(storage)await refreshConflicts().catch(()=>{});
         status(user?(syncConsent?"Cloud sync is enabled. Select Sync now to send queued jobs and photos.":"Account session restored. Sync is off; local data stays on this device."):"Sign in is optional. Your local jobs and photos stay on this device.");
         if(!subscription){
           const state=sb.auth.onAuthStateChange((_event,session)=>{
@@ -241,6 +242,85 @@
       }
       return(await storage.acknowledgeSyncQueueItem(item.id,item.localVersion))?"synced":"changed";
     }
+    async function downloadRemoteAttachments(sb,remoteJob){
+      const result=await sb.from("attachments").select("*").eq("job_id",remoteJob.id);
+      if(result.error)throw result.error;
+      const downloaded=[];
+      for(const attachment of result.data||[]){
+        const response=await sb.storage.from("sitework-attachments").download(attachment.storage_path);
+        if(response.error)throw response.error;
+        downloaded.push({id:attachment.id,blob:response.data,contentType:attachment.content_type,fileName:attachment.file_name,caption:attachment.file_name});
+      }
+      return downloaded;
+    }
+    async function pullRemoteJobs(sb,storage,projectId){
+      const result=await sb.from("jobs").select("*").eq("project_id",projectId).is("deleted_at",null);
+      if(result.error)throw result.error;
+      let downloaded=0,conflicts=0,unchanged=0;
+      for(const remote of result.data||[]){
+        const local=await storage.getJobByLocalId(remote.local_id);
+        if(local){
+          const localDirty=(local.version||1)!==(local.syncedLocalVersion||0);
+          if(localDirty&&local.remoteVersion!==remote.version){
+            await saveConflict(storage,{id:"job:"+local.localId,localId:local.localId,name:local.name},{version:local.version,state:local.state,photoIds:local.photoIds},remote);
+            conflicts++;continue;
+          }
+          if(local.remoteVersion===remote.version){unchanged++;continue}
+        }
+        const attachments=await downloadRemoteAttachments(sb,remote);
+        await storage.applyRemoteJob(remote,attachments);downloaded++;
+      }
+      return{downloaded,conflicts,unchanged};
+    }
+    async function resolveConflict(conflictId,resolution){
+      if(!["local","remote","keep-both"].includes(resolution))throw new Error("Choose which version to keep.");
+      const storage=getStorage(),sb=await getClient(),conflicts=await storage.listSyncConflicts();
+      const conflict=conflicts.find(item=>item.id===conflictId&&item.status!=="resolved");
+      if(!conflict)throw new Error("This conflict is no longer available.");
+      const remote=conflict.remote;
+      if(!remote||!remote.id)throw new Error("The remote version is unavailable; neither copy was changed.");
+      const local=await storage.getJobByLocalId(conflict.localId);
+      if(resolution==="local"){
+        if(!local)throw new Error("The local version is missing; choose the remote version or restore a backup.");
+        await storage.recordRemoteJob(local.name,remote.id,remote.version,local.version);
+        await storage.saveJob(local.name,local.state);
+      }else if(resolution==="remote"){
+        const attachments=await downloadRemoteAttachments(sb,remote);
+        await storage.applyRemoteJob(remote,attachments);
+      }else{
+        if(!local)throw new Error("The local version is missing; choose another resolution.");
+        const localState=await storage.loadJob(local.name);
+        let copyName=local.name+" (local copy)",suffix=2;
+        while(await storage.getJobRecord(copyName)){copyName=local.name+" (local copy "+suffix+")";suffix++;}
+        await storage.saveJob(copyName,localState);
+        const attachments=await downloadRemoteAttachments(sb,remote);
+        await storage.applyRemoteJob(remote,attachments);
+      }
+      await storage.resolveSyncConflict(conflictId,resolution);
+      await refreshConflicts();return true;
+    }
+    async function refreshConflicts(){
+      const storage=getStorage(),list=await storage.listSyncConflicts(),panel=el("cloud-conflicts");
+      if(!panel)return list;
+      panel.replaceChildren();
+      const unresolved=list.filter(item=>item.status!=="resolved");
+      const heading=doc.createElement("h3");heading.textContent="Sync conflicts ("+unresolved.length+")";panel.appendChild(heading);
+      if(!unresolved.length){const empty=doc.createElement("p");empty.className="note";empty.textContent="No unresolved conflicts.";panel.appendChild(empty);return list;}
+      unresolved.forEach(conflict=>{
+        const card=doc.createElement("article");card.className="cloud-conflict";
+        const title=doc.createElement("h4");title.textContent=conflict.local&&conflict.local.name||conflict.remote&&conflict.remote.name||"Conflicting job";card.appendChild(title);
+        const localText=doc.createElement("p");localText.textContent="This device: "+JSON.stringify(conflict.local&&conflict.local.state||conflict.local||{}).slice(0,420);card.appendChild(localText);
+        const remoteText=doc.createElement("p");remoteText.textContent="Cloud: "+JSON.stringify(conflict.remote&&conflict.remote.payload||conflict.remote||{}).slice(0,420);card.appendChild(remoteText);
+        const actions=doc.createElement("div");actions.className="row";
+        [["local","Keep this device"],["remote","Use cloud version"],["keep-both","Keep both"]].forEach(([choice,label])=>{
+          const button=doc.createElement("button");button.type="button";button.className="btn";button.textContent=label;
+          button.addEventListener("click",async()=>{button.disabled=true;try{await resolveConflict(conflict.id,choice);status("Conflict resolved: "+label+".","");}catch(error){status(error.message||"Could not resolve conflict.","warn");}finally{button.disabled=false;}});
+          actions.appendChild(button);
+        });
+        card.appendChild(actions);panel.appendChild(card);
+      });
+      return list;
+    }
     async function recordRetry(storage,item,error){
       const attempts=(item.attempts||0)+1;
       const delay=Math.min(3600000,1000*Math.pow(2,Math.min(attempts,12)));
@@ -267,10 +347,13 @@
           else if(result==="conflict")conflicts++;
         }catch(error){failed++;await recordRetry(storage,item,error)}
       }
+      const pulled=await pullRemoteJobs(sb,storage,workspace.projectId);
+      conflicts+=pulled.conflicts;
+      await refreshConflicts();
       const remaining=(await storage.listSyncQueue()).length;
-      const message="Sync finished: "+synced+" job(s) synced, "+conflicts+" conflict(s), "+failed+" failed, "+waiting+" waiting. "+remaining+" queue item(s) remain.";
+      const message="Sync finished: "+synced+" uploaded, "+pulled.downloaded+" downloaded, "+conflicts+" conflict(s), "+failed+" failed, "+waiting+" waiting. "+remaining+" queue item(s) remain.";
       status(message,conflicts||failed?"warn":"");
-      return{synced,conflicts,failed,waiting,remaining};
+      return{synced,downloaded:pulled.downloaded,conflicts,failed,waiting,remaining};
     }
     function bind(){
       const form=el("cloud-signin");
@@ -293,7 +376,7 @@
         finally{sync.disabled=false}
       });
     }
-    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,isConfigured:configured};
+    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,pullRemoteJobs,refreshConflicts,resolveConflict,isConfigured:configured};
   }
   return{createController};
 });
