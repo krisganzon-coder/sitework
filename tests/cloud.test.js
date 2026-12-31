@@ -7,7 +7,7 @@ test("email sign-in validates the address before contacting auth",async()=>{cons
 test("sync consent is stored locally only after checking the authenticated user",async()=>{const h=harness({url:"https://example.supabase.co",publishableKey:"sb_publishable_test_key"});await h.controller.init();assert.equal(await h.controller.saveSyncConsent(true),true);assert.deepEqual(h.storage.value,["sitework-cloud-sync-consent","true"]);assert.match(h.nodes["cloud-status"].textContent,/queued but not uploaded/i)});
 
 test("sync creates a workspace and project before uploading a queued job",async()=>{
-  const db={workspaces:[],workspace_members:[],projects:[],jobs:[],attachments:[]};
+  const db={workspaces:[],workspace_members:[],projects:[],jobs:[],attachments:[],workspace_settings:[]};
   let nextId=0;
   class Query{
     constructor(table){this.table=table;this.action="select";this.values=[];this.filters=[];this.returning=false;}
