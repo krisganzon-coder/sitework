@@ -138,6 +138,16 @@
       });
     }
 
+    async function getSyncMeta(key) {
+      const record = await adapter.get("meta", "sync:" + key);
+      return record ? clone(record.value) : null;
+    }
+
+    async function setSyncMeta(key, value) {
+      await adapter.put("meta", { key: "sync:" + key, value: clone(value) });
+      return true;
+    }
+
     async function getJobRecord(name) {
       return adapter.get("jobs", name);
     }
@@ -528,6 +538,8 @@
       setItem: setItem,
       listSyncQueue: listSyncQueue,
       getJobRecord: getJobRecord,
+      getSyncMeta: getSyncMeta,
+      setSyncMeta: setSyncMeta,
       getJobByLocalId: getJobByLocalId,
       applyRemoteJob: applyRemoteJob,
       applyRemoteDeletion: applyRemoteDeletion,
