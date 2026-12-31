@@ -337,3 +337,44 @@ test("initial sync queueing is explicit and sync acknowledgement cannot erase ne
   assert.equal((await storage.listSyncQueue()).length, 1);
   assert.equal((await storage.listSyncQueue())[0].localVersion, 2);
 });
+
+
+test("upgrades existing version-one IndexedDB jobs without losing them", async () => {
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("sitework-local");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+  });
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open("sitework-local", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const jobs = db.createObjectStore("jobs", { keyPath: "name" });
+      db.createObjectStore("photos", { keyPath: "id" });
+      db.createObjectStore("settings", { keyPath: "key" });
+      db.createObjectStore("meta", { keyPath: "key" });
+      jobs.put({
+        name: "Pre-sync job", version: 1, updatedAt: new Date().toISOString(),
+        state: { F: { note: "keep me" }, photos: [] }, photoIds: []
+      });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+  const storage = createIndexedDbStorage(indexedDB, null);
+  try {
+    await storage.init();
+    assert.equal((await storage.loadJob("Pre-sync job")).F.note, "keep me");
+    assert.equal(await storage.queueAllJobsForSync(), 1);
+    const queued = (await storage.listSyncQueue())[0];
+    assert.equal(queued.operation, "upsert");
+    assert.ok(queued.localId);
+  } finally {
+    await storage.close();
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("sitework-local");
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+    });
+  }
+});
