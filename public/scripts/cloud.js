@@ -8,6 +8,7 @@
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
   const SDK_URL="https://esm.sh/@supabase/supabase-js@2.121.0";
+  const CLOUD_SETTING_KEYS=["fst-role","fst-big","fst-crs","fst-brand"];
 
   function createController(root,dependencies){
     const deps=dependencies||{},doc=root.document,config=root.SITEWORK_SUPABASE_CONFIG||{};
@@ -121,9 +122,9 @@
     }
     async function ensureWorkspace(sb,user,storage){
       const preferred=storage.getItem("sitework-cloud-workspace-id");
-      let membership=preferred?await sb.from("workspace_members").select("workspace_id").eq("workspace_id",preferred).eq("user_id",user.id).maybeSingle():{data:null,error:null};
+      let membership=preferred?await sb.from("workspace_members").select("workspace_id,role").eq("workspace_id",preferred).eq("user_id",user.id).maybeSingle():{data:null,error:null};
       if(membership.error)throw membership.error;
-      if(!membership.data){membership=await sb.from("workspace_members").select("workspace_id").eq("user_id",user.id).limit(1).maybeSingle();if(membership.error)throw membership.error;}
+      if(!membership.data){membership=await sb.from("workspace_members").select("workspace_id,role").eq("user_id",user.id).limit(1).maybeSingle();if(membership.error)throw membership.error;}
       let workspaceId=membership.data&&membership.data.workspace_id;
       if(!workspaceId){
         let owned=await sb.from("workspaces").select("id").eq("owner_id",user.id).limit(1).maybeSingle();
@@ -149,7 +150,7 @@
         projectId=created.data.id;
       }
       await storage.setItem("sitework-cloud-project-id",projectId);
-      return{workspaceId,projectId};
+      return{workspaceId,projectId,role:(membership.data&&membership.data.role)||"owner"};
     }
     async function fetchRemoteJob(sb,projectId,localId){
       const result=await sb.from("jobs").select("*").eq("project_id",projectId).eq("local_id",localId).maybeSingle();
@@ -299,12 +300,92 @@
       }
       return{downloaded,conflicts,unchanged};
     }
+    function normalizedSetting(key,raw){
+      if(raw===null||raw===undefined)return null;
+      if(key==="fst-brand"){try{const value=JSON.parse(raw)||{};delete value.lg;return value}catch(error){return null}}
+      return String(raw);
+    }
+    function settingEqual(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+    async function applyCloudSetting(storage,key,value){
+      if(key==="fst-brand"){
+        const current=storage.getItem(key);let local={};try{local=JSON.parse(current||"{}")||{}}catch(error){}
+        const merged={...(value||{})};if(local.lg)merged.lg=local.lg;
+        await storage.setItem(key,JSON.stringify(merged));
+      }else await storage.setItem(key,value===null?"":String(value));
+    }
+    async function saveSettingConflict(storage,key,localValue,remote){
+      const conflicts=await storage.listSyncConflicts();
+      const duplicate=conflicts.find(item=>item.status!=="resolved"&&item.entity==="setting"&&item.localId==="setting:"+key&&item.remote&&item.remote.version===remote.version);
+      if(duplicate)return duplicate;
+      return storage.saveSyncConflict({id:makeId(),entity:"setting",localId:"setting:"+key,local:{key:key,value:localValue},remote:{id:remote.id,version:remote.version,value:remote.value,setting_key:key}});
+    }
+    async function syncWorkspaceSettings(sb,storage,workspaceId,user,role){
+      const listed=await sb.from("workspace_settings").select("*").eq("workspace_id",workspaceId);
+      if(listed.error)throw listed.error;
+      const remoteRows=listed.data||[],canWrite=["owner","admin","editor"].includes(role);
+      let uploaded=0,downloaded=0,conflicts=0,skipped=0;
+      for(const key of CLOUD_SETTING_KEYS){
+        const localValue=normalizedSetting(key,storage.getItem(key));
+        let remote=remoteRows.find(row=>row.setting_key===key)||null;
+        const checkpoint=await storage.getSyncMeta("setting:"+key);
+        if(!remote){
+          if(localValue===null)continue;
+          if(!canWrite){skipped++;continue}
+          const inserted=await sb.from("workspace_settings").insert({workspace_id:workspaceId,setting_key:key,value:localValue,created_by:user.id,updated_by:user.id}).select("*").single();
+          if(inserted.error){if(inserted.error.code==="23505"){skipped++;continue}throw inserted.error}
+          remote=inserted.data;uploaded++;
+          await storage.setSyncMeta("setting:"+key,{value:localValue,remoteVersion:remote.version});
+          continue;
+        }
+        if(!checkpoint){
+          if(localValue===null){await applyCloudSetting(storage,key,remote.value);downloaded++;await storage.setSyncMeta("setting:"+key,{value:remote.value,remoteVersion:remote.version})}
+          else if(settingEqual(localValue,remote.value))await storage.setSyncMeta("setting:"+key,{value:localValue,remoteVersion:remote.version});
+          else{await saveSettingConflict(storage,key,localValue,remote);conflicts++}
+          continue;
+        }
+        const localChanged=!settingEqual(localValue,checkpoint.value),remoteChanged=remote.version!==checkpoint.remoteVersion;
+        if(localChanged&&remoteChanged){await saveSettingConflict(storage,key,localValue,remote);conflicts++;continue}
+        if(localChanged){
+          if(!canWrite){skipped++;continue}
+          const updated=await sb.rpc("update_workspace_setting_if_version",{p_workspace_id:workspaceId,p_setting_key:key,p_expected_version:remote.version,p_value:localValue});
+          if(updated.error)throw updated.error;
+          const row=Array.isArray(updated.data)?updated.data[0]:updated.data;
+          if(!row){
+            const latest=await sb.from("workspace_settings").select("*").eq("workspace_id",workspaceId).eq("setting_key",key).maybeSingle();
+            if(latest.error)throw latest.error;
+            if(latest.data){await saveSettingConflict(storage,key,localValue,latest.data);conflicts++}
+            continue;
+          }
+          uploaded++;await storage.setSyncMeta("setting:"+key,{value:localValue,remoteVersion:row.version});
+        }else if(remoteChanged){
+          await applyCloudSetting(storage,key,remote.value);downloaded++;
+          await storage.setSyncMeta("setting:"+key,{value:remote.value,remoteVersion:remote.version});
+        }
+      }
+      return{uploaded,downloaded,conflicts,skipped};
+    }
     async function resolveConflict(conflictId,resolution){
       if(!["local","remote","keep-both"].includes(resolution))throw new Error("Choose which version to keep.");
       const storage=getStorage(),sb=await getClient(),conflicts=await storage.listSyncConflicts();
       const conflict=conflicts.find(item=>item.id===conflictId&&item.status!=="resolved");
       if(!conflict)throw new Error("This conflict is no longer available.");
       const remote=conflict.remote;
+      if(conflict.entity==="setting"){
+        const key=conflict.local&&conflict.local.key||String(conflict.localId||"").replace(/^setting:/,"");
+        if(!CLOUD_SETTING_KEYS.includes(key)||!remote||!remote.id)throw new Error("The setting conflict is incomplete; neither value was changed.");
+        if(resolution==="local"){
+          const updated=await sb.rpc("update_workspace_setting_if_version",{p_workspace_id:getStorage().getItem("sitework-cloud-workspace-id"),p_setting_key:key,p_expected_version:remote.version,p_value:conflict.local.value});
+          if(updated.error)throw updated.error;
+          const row=Array.isArray(updated.data)?updated.data[0]:updated.data;
+          if(!row)throw new Error("The cloud setting changed again. Sync to review the newer conflict.");
+          await storage.setSyncMeta("setting:"+key,{value:conflict.local.value,remoteVersion:row.version});
+        }else{
+          await applyCloudSetting(storage,key,remote.value);
+          await storage.setSyncMeta("setting:"+key,{value:remote.value,remoteVersion:remote.version});
+        }
+        await storage.resolveSyncConflict(conflictId,resolution);
+        await refreshConflicts();return true;
+      }
       if(!remote||!remote.id)throw new Error("The remote version is unavailable; neither copy was changed.");
       const local=await storage.getJobByLocalId(conflict.localId);
       if(resolution==="local"){
@@ -342,7 +423,7 @@
       if(!unresolved.length){const empty=doc.createElement("p");empty.className="note";empty.textContent="No unresolved conflicts.";panel.appendChild(empty);return list;}
       unresolved.forEach(conflict=>{
         const card=doc.createElement("article");card.className="cloud-conflict";
-        const title=doc.createElement("h4");title.textContent=conflict.local&&conflict.local.name||conflict.remote&&conflict.remote.name||"Conflicting job";card.appendChild(title);
+        const title=doc.createElement("h4");title.textContent=conflict.entity==="setting"?"Setting: "+(conflict.local&&conflict.local.key||conflict.localId):conflict.local&&conflict.local.name||conflict.remote&&conflict.remote.name||"Conflicting job";card.appendChild(title);
         const localText=doc.createElement("p");localText.textContent="This device: "+JSON.stringify(conflict.local&&conflict.local.state||conflict.local||{}).slice(0,420);card.appendChild(localText);
         const remoteText=doc.createElement("p");remoteText.textContent="Cloud: "+JSON.stringify(conflict.remote&&conflict.remote.payload||conflict.remote||{}).slice(0,420);card.appendChild(remoteText);
         const actions=doc.createElement("div");actions.className="row";
@@ -383,11 +464,13 @@
       }
       const pulled=await pullRemoteJobs(sb,storage,workspace.projectId);
       conflicts+=pulled.conflicts;
+      const settings=await syncWorkspaceSettings(sb,storage,workspace.workspaceId,user,workspace.role);
+      conflicts+=settings.conflicts;
       await refreshConflicts();
       const remaining=(await storage.listSyncQueue()).length;
-      const message="Sync finished: "+synced+" uploaded, "+pulled.downloaded+" downloaded, "+conflicts+" conflict(s), "+failed+" failed, "+waiting+" waiting. "+remaining+" queue item(s) remain.";
-      status(message,conflicts||failed?"warn":"");
-      return{synced,downloaded:pulled.downloaded,conflicts,failed,waiting,remaining};
+      const message="Sync finished: "+synced+" jobs uploaded, "+pulled.downloaded+" downloaded, "+settings.uploaded+" settings uploaded, "+settings.downloaded+" settings downloaded, "+conflicts+" conflict(s), "+failed+" failed, "+waiting+" waiting. "+remaining+" queue item(s) remain.";
+      status(message,conflicts||failed||settings.skipped?"warn":"");
+      return{synced,downloaded:pulled.downloaded,settings,conflicts,failed,waiting,remaining};
     }
     async function listWorkspaces(){
       const user=await currentUser(),sb=await getClient();
@@ -494,7 +577,7 @@
         finally{sync.disabled=false}
       });
     }
-    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,performSyncNow,pullRemoteJobs,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,scheduleBackgroundSync,isConfigured:configured};
+    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,performSyncNow,pullRemoteJobs,syncWorkspaceSettings,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,scheduleBackgroundSync,isConfigured:configured};
   }
   return{createController};
 });
