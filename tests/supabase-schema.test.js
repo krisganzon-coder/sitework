@@ -11,20 +11,22 @@ test("cloud schema enables RLS on every exposed Sitework table", () => {
   }
 });
 
-test("cloud schema never grants public or anonymous access to private data", () => {
-  assert.doesNotMatch(schema, /to\\s+(public|anon)\\b/i);
+test("cloud schema grants Data API access only to authenticated users", () => {
+  assert.doesNotMatch(schema, /to\s+(public|anon)\b/i);
   assert.doesNotMatch(schema, /service_role|raw_user_meta_data|user_metadata/i);
+  assert.match(schema, /grant select, insert, update, delete on public\.jobs to authenticated/i);
 });
 
 test("job writes are membership-scoped and preserve optimistic versions", () => {
   assert.match(schema, /version bigint not null default 1/i);
-  assert.match(schema, /unique \\(project_id, local_id\\)/i);
-  assert.match(schema, /editors can update jobs[\\s\\S]*?with check/i);
-  assert.match(schema, /updated_by = \\(select auth\\.uid\\(\\)\\)/i);
+  assert.match(schema, /unique \(project_id, local_id\)/i);
+  assert.match(schema, /editors can update jobs[\s\S]*?with check/i);
+  assert.match(schema, /updated_by = \(select auth\.uid\(\)\)/i);
+  assert.match(schema, /unique \(id, workspace_id\)/i);
 });
 
 test("attachment storage is private and constrained by membership", () => {
-  assert.match(schema, /'sitework-attachments',[\\s\\S]*?false/i);
+  assert.match(schema, /'sitework-attachments',[\s\S]*?false/i);
   assert.match(schema, /create policy "workspace members can read attachment objects"/i);
   assert.match(schema, /create policy "editors can upload attachment objects"/i);
   assert.match(schema, /file_size_limit/i);
