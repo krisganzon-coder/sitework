@@ -23,12 +23,12 @@ The consolidated schema is in `schema.sql`. The repository still needs CLI-gener
 
 ## Required deployment configuration
 
-1. Configure Vercel build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Use a publishable key only; never place a secret or service-role key in client bundles.
+1. Vercel now has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for production, preview and development. Use a publishable key only; never place a secret or service-role key in client bundles.
 2. Set the Supabase Auth Site URL and allowed redirect URLs for the deployed web origin and the mobile/desktop callback URLs.
-3. Enable email OTP or magic-link delivery in Supabase Auth.
-4. Test sign-in, invite/add-member access, and cross-device sync in real browsers/devices after the deployment settings are applied.
+3. Configure custom SMTP and verify magic-link email delivery in Supabase Auth before production.
+4. Test sign-in, invitation acceptance, team permissions and cross-device sync in real browsers/devices after Auth settings are applied.
 
-These deployment settings have not been changed. The app remains offline-capable until configuration is present.
+Vercel client variables have been configured and a Phase 3 preview redeployment completed successfully. Supabase Auth redirect URLs and custom SMTP remain unconfigured. The app remains offline-capable regardless of cloud availability.
 
 ## Data model
 
@@ -46,8 +46,10 @@ All public application tables have RLS enabled. The private helper functions use
 - Owners and admins can view team membership.
 - Owners can assign the admin role. Admins can add editors/viewers and manage non-admin members.
 - Owners cannot be removed or demoted by team RPCs.
-- Users can create and switch workspaces. Owners and admins can add an existing Sitework account by email, change permitted roles, and remove members.
-- New users must sign in before they can be added. Email invitations for accounts that do not yet exist are not implemented; no invitation email is sent.
+- Users can create and switch workspaces. Owners and admins can invite an email address, change permitted roles, and remove members.
+- Invitations are stored server-side with the requested role. Sitework requests a Supabase magic-link sign-in email for the invitee; after the invitee signs in with that same email, an authenticated RPC accepts the invitation and creates the membership.
+- Invitation rows are not directly readable or writable through the Data API. Only manager-validated creation and authenticated email-matched acceptance RPCs are exposed.
+- The invitation flow uses Supabase Auth email delivery. Configure custom SMTP and verify redirect URLs before production; the default email service has sending limits.
 - Viewers can download workspace data but cannot upload queued jobs or edit workspace settings.
 
 ## Storage
@@ -79,7 +81,7 @@ Remaining before this is production-ready:
 - Generate and commit CLI-created timestamped migration files from the hosted schema.
 - Configure Vercel variables and Supabase Auth redirects/email delivery.
 - Test real cross-device sync and team permissions using two or more authenticated accounts/devices.
-- Add email invitation delivery for new accounts.
+- Configure and verify Auth redirects and custom SMTP for invitations.
 - Test background sync behavior in installed PWA/mobile/desktop shells; browser timers may be suspended by the operating system.
 
 No user jobs, settings, or photos have been uploaded as part of this implementation.
