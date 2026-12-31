@@ -14,6 +14,7 @@ test("sync creates a workspace and project before uploading a queued job",async(
     select(){this.returning=true;return this;}
     insert(values){this.action="insert";this.values=Array.isArray(values)?values:[values];return this;}
     eq(k,v){this.filters.push([k,v]);return this;}
+    is(k,v){this.filters.push([k,v]);return this;}
     limit(){return this;}
     async run(single){
       const rows=db[this.table];
@@ -39,7 +40,8 @@ test("sync creates a workspace and project before uploading a queued job",async(
     queueAllJobsForSync:async()=>1,listSyncQueue:async()=>queue.map(x=>({...x})),
     getJobRecord:async()=>record,recordRemoteJob:async(n,id,v,expected)=>{record.remoteId=id;record.remoteVersion=v;record.syncedLocalVersion=expected;return true;},
     acknowledgeSyncQueueItem:async(id,v)=>{const i=queue.findIndex(x=>x.id===id&&x.localVersion===v);if(i<0)return false;queue.splice(i,1);return true;},
-    updateSyncQueueItem:async()=>true,saveSyncConflict:async()=>{},getPhotoBlob:async()=>null
+    updateSyncQueueItem:async()=>true,saveSyncConflict:async()=>{},getPhotoBlob:async()=>null,
+    getJobByLocalId:async()=>null,applyRemoteJob:async()=>{},listSyncConflicts:async()=>[],resolveSyncConflict:async()=>true
   };
   const root={SITEWORK_SUPABASE_CONFIG:{url:"https://sitework.example.supabase.co",publishableKey:"publishable-test-key"},SiteworkStorage:storage,location:{origin:"https://sitework.example",pathname:"/"},navigator:{onLine:true},crypto:{randomUUID:()=>"conflict-1"}};
   const cloud=createController(root,{createClient:()=>client});
