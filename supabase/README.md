@@ -1,15 +1,16 @@
 # Supabase setup for Sitework
 
-Phase 3 introduces the cloud schema only. It does not connect the app to a hosted Supabase project or upload local data.
+Phase 3 provisions the hosted Supabase project and applies the cloud schema. It does not connect the app or upload local data.
 
 ## Required project settings
 
-1. Create a dedicated Supabase project for Sitework.
+1. Hosted project: `Sitework` (`kwnlfxhqymppepihulhk`, `ap-southeast-1`).
 2. Configure the Auth Site URL and allowed redirect URLs for the deployed web app and the mobile/desktop callback URLs before enabling sign-in.
 3. Enable email OTP or magic-link sign-in in Auth. Keep account creation optional in the app.
 4. Use only the project URL and publishable key in client applications. Never put a secret or service-role key in web, mobile, or desktop bundles.
-5. Review the SQL in `schema.sql`, then apply it through a versioned Supabase migration.
-6. Run Supabase security and performance advisors after applying the schema.
+5. The reviewed schema in `schema.sql` has been applied to the hosted project as `sitework_phase_3_cloud_sync_foundation`; supporting foreign-key indexes were applied as `index_sitework_foreign_keys`.
+6. Security, performance, and health checks completed. No security findings or unindexed foreign-key findings remain; unused-index notices are expected on a new database with no workload yet.
+7. Generate and commit the local timestamped migration history with the Supabase CLI before relying on local reset/reproducible deployment workflows.
 
 ## Data model
 
@@ -38,4 +39,4 @@ Storage is private. Object paths must use `<workspace-id>/<project-id>/<job-id>/
 
 ## Current limitations
 
-This schema has not yet been applied to a hosted database because no Supabase project is currently connected to this ChatGPT session. The app does not yet expose sign-in, workspace, or sync controls. Those are separate implementation and verification steps.
+The hosted schema is live and verified. The repository still needs a CLI-generated timestamped migration file to mirror the hosted migration history for local reproducibility. The app does not yet expose sign-in, workspace, or sync controls. No local jobs, settings, or photos have been uploaded.
