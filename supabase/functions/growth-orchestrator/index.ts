@@ -80,9 +80,9 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: "invalid_json" });
   }
 
-  const workspaceId = body.workspace_id ?? "";
-  const agentKey = body.agent_key ?? "";
-  const task = body.task?.trim() ?? "";
+  const workspaceId = typeof body.workspace_id === "string" ? body.workspace_id : "";
+  const agentKey = typeof body.agent_key === "string" ? body.agent_key : "";
+  const task = typeof body.task === "string" ? body.task.trim() : "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId)) {
     return json(400, { error: "invalid_workspace_id" });
   }
