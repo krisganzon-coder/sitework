@@ -163,8 +163,11 @@ test("workspace member actions call server-validated RPCs", async () => {
   const calls = [];
   const storage = { _ready: () => true, getItem: key => key === "sitework-cloud-workspace-id" ? "workspace-1" : null };
   const client = {
-    auth: { getUser: async () => ({ data: { user: { id: "owner-1" } }, error: null }) },
-    rpc: async (name, args) => { calls.push({ name, args }); return { data: "member-2", error: null }; }
+    auth: {
+      getUser: async () => ({ data: { user: { id: "owner-1" } }, error: null }),
+      signInWithOtp: async args => { calls.push({ name: "signInWithOtp", args }); return { error: null }; }
+    },
+    rpc: async (name, args) => { calls.push({ name, args }); return { data: "invitation-1", error: null }; }
   };
   const root = {
     SITEWORK_SUPABASE_CONFIG: { url: "https://sitework.example.supabase.co", publishableKey: "publishable-test-key" },
@@ -172,7 +175,7 @@ test("workspace member actions call server-validated RPCs", async () => {
   };
   const cloud = createController(root, { createClient: () => client });
   await cloud.addTeamMember(" teammate@example.com ", "editor");
-  assert.equal(calls[0].name, "add_workspace_member_by_email");
+  assert.equal(calls[0].name, "create_workspace_invitation");
   assert.equal(calls[0].args.p_workspace_id, "workspace-1");
   assert.equal(calls[0].args.p_email, "teammate@example.com");
   assert.equal(calls[0].args.p_role, "editor");
