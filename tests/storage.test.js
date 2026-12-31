@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createStorage } = require("../public/scripts/storage.js");
+const { createStorage, createIndexedDbStorage } = require("../public/scripts/storage.js");
+const { indexedDB } = require("fake-indexeddb");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { Script } = require("node:vm");
@@ -44,6 +45,57 @@ test("application and storage scripts parse without syntax errors", () => {
   const storage = readFileSync(path.join(__dirname, "../public/scripts/storage.js"), "utf8");
   assert.doesNotThrow(() => new Script(app));
   assert.doesNotThrow(() => new Script(storage));
+});
+
+test("migrates and persists data through the IndexedDB API", async () => {
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("sitework-local");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Test database deletion was blocked."));
+  });
+
+  const legacy = legacyStorage({
+    "fst-jobs": JSON.stringify({
+      "IndexedDB field job": {
+        F: { jn: "IndexedDB field job" },
+        photos: [{ d: PHOTO, c: "East boundary" }]
+      }
+    }),
+    "fst-role": "S",
+    "fst-brand": JSON.stringify({ co: "Sitework", lg: LOGO })
+  });
+
+  try {
+    const firstSession = createIndexedDbStorage(indexedDB, legacy);
+    await firstSession.init();
+
+    const migrated = await firstSession.loadJob("IndexedDB field job");
+    assert.equal(migrated.photos[0].d, PHOTO);
+    assert.equal(migrated.photos[0].c, "East boundary");
+    assert.equal(firstSession.getItem("fst-role"), "S");
+    assert.equal(JSON.parse(firstSession.getItem("fst-brand")).lg, LOGO);
+    assert.equal(legacy.has("fst-jobs"), false);
+
+    const backup = await firstSession.exportBackup();
+    const secondSession = createIndexedDbStorage(indexedDB, null);
+    await secondSession.init();
+
+    assert.equal((await secondSession.listJobs()).length, 1);
+    assert.equal((await secondSession.loadJob("IndexedDB field job")).photos[0].c, "East boundary");
+
+    await secondSession.saveJob("Temporary job", { F: {}, photos: [] });
+    assert.equal(await secondSession.restoreBackup(backup), 1);
+    assert.equal(await secondSession.loadJob("Temporary job"), null);
+    assert.equal((await secondSession.loadJob("IndexedDB field job")).photos[0].d, PHOTO);
+  } finally {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("sitework-local");
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Test database cleanup was blocked."));
+    });
+  }
 });
 
 test("migrates legacy jobs, photos and settings once", async () => {
