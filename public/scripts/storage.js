@@ -84,7 +84,7 @@
       const queueId = "job:" + record.localId;
       const queued = await adapter.get("syncQueue", queueId);
       await adapter.put("syncQueue", {
-        id: queueId, entity: "job", localId: record.localId, name: cleanName,
+        id: queueId, entity: "job", localId: record.localId, localVersion: record.version, name: cleanName,
         remoteId: previous && previous.remoteId ? previous.remoteId : null,
         operation: "upsert",
         createdAt: queued ? queued.createdAt : new Date().toISOString(),
@@ -150,7 +150,7 @@
         const queued = await adapter.get("syncQueue", id);
         if (queued && queued.operation === "delete") continue;
         await adapter.put("syncQueue", {
-          id: id, entity: "job", localId: job.localId, name: job.name,
+          id: id, entity: "job", localId: job.localId, localVersion: job.version || 1, name: job.name,
           remoteId: job.remoteId || null, operation: "upsert",
           createdAt: queued ? queued.createdAt : new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -160,16 +160,16 @@
       return jobs.length;
     }
 
-    async function markJobSynced(name, remoteId, remoteVersion, expectedUpdatedAt, expectedQueueUpdatedAt) {
+    async function markJobSynced(name, remoteId, remoteVersion, expectedVersion) {
       const record = await adapter.get("jobs", name);
-      if (!record || record.updatedAt !== expectedUpdatedAt) return false;
+      if (!record || record.version !== expectedVersion) return false;
       record.remoteId = remoteId;
       record.remoteVersion = remoteVersion;
       record.syncedAt = new Date().toISOString();
       await adapter.put("jobs", record);
       const id = "job:" + record.localId;
       const queued = await adapter.get("syncQueue", id);
-      if (queued && queued.updatedAt === expectedQueueUpdatedAt) {
+      if (queued && queued.localVersion === expectedVersion) {
         await adapter.delete("syncQueue", id);
       }
       return true;
