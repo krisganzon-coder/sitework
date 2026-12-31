@@ -2,9 +2,9 @@ name: Sitework foundation checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, phase-3-cloud-sync]
   push:
-    branches: [main, phase-1-foundation]
+    branches: [main, phase-1-foundation, phase-3-liquid-glass-ui]
 
 jobs:
   verify:
@@ -16,4 +16,5 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - run: npm run typecheck
       - run: npm run build
