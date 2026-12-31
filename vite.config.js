@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { defineConfig } = require("vite");
 const react = require("@vitejs/plugin-react");
-const tailwindcss = require("@tailwindcss/vite");
+const tailwindcss = require("@tailwindcss/vite").default;
 
 const root = __dirname;
 const staticFiles = ["manifest.webmanifest", "sw.js", "icon.svg", "icon-192.png", "icon-512.png"];
