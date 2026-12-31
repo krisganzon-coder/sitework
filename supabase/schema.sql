@@ -21,6 +21,7 @@ create table if not exists public.workspace_members (
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   role text not null check (role in ('owner', 'admin', 'editor', 'viewer')),
+  member_email text,
   created_at timestamptz not null default now(),
   primary key (workspace_id, user_id)
 );
@@ -415,3 +416,94 @@ $$;
 
 revoke all on function public.update_job_if_version(uuid, bigint, text, jsonb, timestamptz) from public;
 grant execute on function public.update_job_if_version(uuid, bigint, text, jsonb, timestamptz) to authenticated;
+
+
+
+-- Phase 3 team management extensions.
+alter table public.workspace_members add column if not exists member_email text;
+create or replace function private.is_workspace_manager(p_workspace_id uuid)
+returns boolean language sql stable security definer set search_path=pg_catalog,public
+as $is_workspace_manager$
+select exists(select 1 from public.workspace_members wm where wm.workspace_id=p_workspace_id and wm.user_id=(select auth.uid()) and wm.role in ('owner','admin'));
+$is_workspace_manager$;
+revoke all on function private.is_workspace_manager(uuid) from public;
+grant execute on function private.is_workspace_manager(uuid) to authenticated;
+create policy "Workspace managers can read workspace memberships" on public.workspace_members for select to authenticated using ((select private.is_workspace_manager(workspace_id)));
+
+create or replace function private.add_workspace_member_by_email(p_workspace_id uuid,p_email text,p_role text)
+returns uuid language plpgsql security definer set search_path=pg_catalog,public,auth
+as $add_workspace_member$
+declare v_actor uuid:=auth.uid(); v_owner uuid; v_member uuid; v_email text:=lower(trim(p_email));
+begin
+if v_actor is null then raise exception 'Authentication required'; end if;
+if p_role not in ('admin','editor','viewer') then raise exception 'Invalid member role'; end if;
+if not private.is_workspace_manager(p_workspace_id) then raise exception 'Only workspace owners and admins can manage members'; end if;
+select owner_id into v_owner from public.workspaces where id=p_workspace_id;
+if v_owner is null then raise exception 'Workspace not found'; end if;
+if p_role='admin' and v_actor<>v_owner then raise exception 'Only the workspace owner can assign admin'; end if;
+select id into v_member from auth.users where lower(email)=v_email and deleted_at is null limit 1;
+if v_member is null then raise exception 'No existing Sitework account uses that email. Ask them to sign in first.'; end if;
+if v_member=v_owner then raise exception 'The workspace owner already has owner access'; end if;
+insert into public.workspace_members(workspace_id,user_id,role,member_email) values(p_workspace_id,v_member,p_role,v_email)
+on conflict(workspace_id,user_id) do update set role=excluded.role,member_email=excluded.member_email;
+return v_member;
+end;
+$add_workspace_member$;
+revoke all on function private.add_workspace_member_by_email(uuid,text,text) from public;
+grant execute on function private.add_workspace_member_by_email(uuid,text,text) to authenticated;
+
+create or replace function private.update_workspace_member_role(p_workspace_id uuid,p_user_id uuid,p_role text)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public
+as $update_workspace_member_role$
+declare v_actor uuid:=auth.uid(); v_owner uuid; v_target_role text;
+begin
+if v_actor is null then raise exception 'Authentication required'; end if;
+if p_role not in ('admin','editor','viewer') then raise exception 'Invalid member role'; end if;
+if not private.is_workspace_manager(p_workspace_id) then raise exception 'Not authorized'; end if;
+select owner_id into v_owner from public.workspaces where id=p_workspace_id;
+select role into v_target_role from public.workspace_members where workspace_id=p_workspace_id and user_id=p_user_id;
+if v_target_role is null then raise exception 'Workspace member not found'; end if;
+if p_user_id=v_owner then raise exception 'The owner role cannot be changed'; end if;
+if p_role='admin' and v_actor<>v_owner then raise exception 'Only the owner can assign admin'; end if;
+if v_actor<>v_owner and v_target_role='admin' then raise exception 'Only the owner can change an admin'; end if;
+update public.workspace_members set role=p_role where workspace_id=p_workspace_id and user_id=p_user_id;
+return true;
+end;
+$update_workspace_member_role$;
+revoke all on function private.update_workspace_member_role(uuid,uuid,text) from public;
+grant execute on function private.update_workspace_member_role(uuid,uuid,text) to authenticated;
+
+create or replace function private.remove_workspace_member(p_workspace_id uuid,p_user_id uuid)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public
+as $remove_workspace_member$
+declare v_actor uuid:=auth.uid(); v_owner uuid; v_target_role text;
+begin
+if v_actor is null then raise exception 'Authentication required'; end if;
+if not private.is_workspace_manager(p_workspace_id) then raise exception 'Not authorized'; end if;
+select owner_id into v_owner from public.workspaces where id=p_workspace_id;
+select role into v_target_role from public.workspace_members where workspace_id=p_workspace_id and user_id=p_user_id;
+if v_target_role is null then return false; end if;
+if p_user_id=v_owner then raise exception 'The workspace owner cannot be removed'; end if;
+if v_actor<>v_owner and v_target_role='admin' then raise exception 'Only the owner can remove an admin'; end if;
+delete from public.workspace_members where workspace_id=p_workspace_id and user_id=p_user_id;
+return true;
+end;
+$remove_workspace_member$;
+revoke all on function private.remove_workspace_member(uuid,uuid) from public;
+grant execute on function private.remove_workspace_member(uuid,uuid) to authenticated;
+
+create or replace function public.add_workspace_member_by_email(p_workspace_id uuid,p_email text,p_role text)
+returns uuid language sql security invoker set search_path=pg_catalog,public
+as $add_workspace_member_wrapper$ select private.add_workspace_member_by_email(p_workspace_id,p_email,p_role); $add_workspace_member_wrapper$;
+revoke all on function public.add_workspace_member_by_email(uuid,text,text) from public;
+grant execute on function public.add_workspace_member_by_email(uuid,text,text) to authenticated;
+create or replace function public.update_workspace_member_role(p_workspace_id uuid,p_user_id uuid,p_role text)
+returns boolean language sql security invoker set search_path=pg_catalog,public
+as $update_workspace_member_wrapper$ select private.update_workspace_member_role(p_workspace_id,p_user_id,p_role); $update_workspace_member_wrapper$;
+revoke all on function public.update_workspace_member_role(uuid,uuid,text) from public;
+grant execute on function public.update_workspace_member_role(uuid,uuid,text) to authenticated;
+create or replace function public.remove_workspace_member(p_workspace_id uuid,p_user_id uuid)
+returns boolean language sql security invoker set search_path=pg_catalog,public
+as $remove_workspace_member_wrapper$ select private.remove_workspace_member(p_workspace_id,p_user_id); $remove_workspace_member_wrapper$;
+revoke all on function public.remove_workspace_member(uuid,uuid) from public;
+grant execute on function public.remove_workspace_member(uuid,uuid) to authenticated;
