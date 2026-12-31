@@ -283,8 +283,9 @@
       const local=await storage.getJobByLocalId(conflict.localId);
       if(resolution==="local"){
         if(!local)throw new Error("The local version is missing; choose the remote version or restore a backup.");
+        const localState=await storage.loadJob(local.name);
         await storage.recordRemoteJob(local.name,remote.id,remote.version,local.version);
-        await storage.saveJob(local.name,local.state);
+        await storage.saveJob(local.name,localState);
       }else if(resolution==="remote"){
         const attachments=await downloadRemoteAttachments(sb,remote);
         await storage.applyRemoteJob(remote,attachments);
