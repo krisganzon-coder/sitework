@@ -70,4 +70,4 @@ Storage remains device-local and works offline. Phase 2 adds no accounts or clou
 
 The Phase 3 branch adds a reviewed Supabase schema and access-model documentation for optional accounts, workspaces, projects, versioned jobs and private attachments. Cloud sync is opt-in and is not wired into the app yet. Local IndexedDB remains the source of truth until the sync queue, conflict recovery and user controls are implemented and tested.
 
-See [Supabase setup and sync contract](supabase/README.md) before provisioning or applying the schema.
+See [Supabase setup and sync contract](supabase/README.md) for the hosted schema status and opt-in sync contract.
