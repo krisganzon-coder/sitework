@@ -255,7 +255,7 @@
       return downloaded;
     }
     async function pullRemoteJobs(sb,storage,projectId){
-      const result=await sb.from("jobs").select("*").eq("project_id",projectId).is("deleted_at",null);
+      const result=await sb.from("jobs").select("*").eq("project_id",projectId);
       if(result.error)throw result.error;
       let downloaded=0,conflicts=0,unchanged=0;
       for(const remote of result.data||[]){
@@ -268,6 +268,7 @@
           }
           if(local.remoteVersion===remote.version){unchanged++;continue}
         }
+        if(remote.deleted_at){if(local){await storage.applyRemoteDeletion(remote.local_id);downloaded++;}continue;}
         const attachments=await downloadRemoteAttachments(sb,remote);
         await storage.applyRemoteJob(remote,attachments);downloaded++;
       }
@@ -287,16 +288,22 @@
         await storage.recordRemoteJob(local.name,remote.id,remote.version,local.version);
         await storage.saveJob(local.name,localState);
       }else if(resolution==="remote"){
-        const attachments=await downloadRemoteAttachments(sb,remote);
-        await storage.applyRemoteJob(remote,attachments);
+        if(remote.deleted_at)await storage.applyRemoteDeletion(conflict.localId);
+        else{
+          const attachments=await downloadRemoteAttachments(sb,remote);
+          await storage.applyRemoteJob(remote,attachments);
+        }
       }else{
         if(!local)throw new Error("The local version is missing; choose another resolution.");
         const localState=await storage.loadJob(local.name);
         let copyName=local.name+" (local copy)",suffix=2;
         while(await storage.getJobRecord(copyName)){copyName=local.name+" (local copy "+suffix+")";suffix++;}
         await storage.saveJob(copyName,localState);
-        const attachments=await downloadRemoteAttachments(sb,remote);
-        await storage.applyRemoteJob(remote,attachments);
+        if(remote.deleted_at)await storage.applyRemoteDeletion(conflict.localId);
+        else{
+          const attachments=await downloadRemoteAttachments(sb,remote);
+          await storage.applyRemoteJob(remote,attachments);
+        }
       }
       await storage.resolveSyncConflict(conflictId,resolution);
       await refreshConflicts();return true;
