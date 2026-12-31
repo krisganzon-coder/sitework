@@ -1,0 +1,81 @@
+# Sitework AI Growth Organization
+
+This directory defines the global AI-led marketing, sales, onboarding, deployment, and customer-success operating model.
+
+## Operating model
+
+- One Growth Director coordinates 13 specialized agents (12 functional agents plus the director).
+- Agents research, classify, draft, score, and report.
+- External, financial, customer-impacting, and production actions require human approval.
+- Every run and approval is stored in the private Supabase `growth` schema.
+- The CRM is workspace-scoped and isolated from Sitework's field-job data.
+
+## Current implementation
+
+- Agent registry: `agents.json`
+- Workflow and event contracts: `workflows.md`
+- Hosted database schema: Supabase migration `sitework_ai_growth_organization`
+- Backend function scaffold: `../supabase/functions/growth-orchestrator/index.ts`
+- SQL source snapshot: `../supabase/schema/growth_ai_organization.sql`
+
+## Integrations
+
+| Integration | Purpose | State |
+|---|---|---|
+| Supabase Auth + Postgres | Identity, workspace authorization, CRM and audit data | Existing project; growth schema applied |
+| OpenAI Responses API | Agent reasoning and structured outputs | Function scaffold; API key/model configuration required |
+| Sitework website | Lead capture and demo requests | Integration contract defined; form wiring pending |
+| Resend | Transactional and lifecycle email | Selected for Auth SMTP previously; sending domain/SMTP still unconfigured |
+| HubSpot (optional) | External CRM sync | Not connected; internal CRM schema is the initial system of record |
+| Google/Meta/LinkedIn Ads | Paid acquisition | Not connected; campaign drafts only until OAuth/account approvals |
+| Canva / video tooling | Creative production | Creative briefs first; account/API automation not connected |
+| Stripe / billing events | Verified subscription lifecycle | Existing billing integration not evidenced; must be connected before auto customer conversion |
+
+No external advertising, email campaign, or billing actions are executed by the current scaffold.
+
+## Required secrets for the Edge Function
+
+Set these as Supabase Edge Function secrets (never in Vite/client variables):
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY` (or the project's publishable key)
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `OPENAI_API_KEY`
+- `OPENAI_MODEL` (optional; default is `gpt-6.3-astra`)
+
+## API contract
+
+POST `/functions/v1/growth-orchestrator`
+
+```json
+{
+  "workspace_id": "uuid",
+  "agent_key": "market_intelligence",
+  "task": "Prepare a market brief for field-service software buyers in Australia.",
+  "context": {}
+}
+```
+
+The caller must have a valid Supabase user session and be an owner/admin of the specified workspace. The response is a structured agent report and a list of pending approval IDs, if the agent proposed actions. The function does not execute external side effects.
+
+## Data protection
+
+- CRM records live in `growth`, not in public Sitework job tables.
+- The `growth` schema is not exposed to browser roles.
+- Only `service_role` can access it, from trusted server-side code.
+- User JWT is validated before the server uses service-role access.
+- Workspace owner/admin membership is checked server-side.
+- Approval actions are stored pending; there is no agent endpoint to execute an approval.
+- Audit log is append-only for the service role.
+- Do not place service-role credentials in web, mobile, or desktop builds.
+
+## Deployment and verification still required
+
+1. Configure Edge Function secrets.
+2. Deploy `growth-orchestrator` to Supabase.
+3. Test an owner/admin request and reject a non-member/member-only request.
+4. Test malformed inputs, unknown agent keys, model errors, and rate limiting.
+5. Add the approvals UI and admin reporting surface.
+6. Wire the website lead form and CRM events.
+7. Connect approved email, ads, calendar, and billing providers individually.
+8. Generate a CLI-created timestamped migration file for reproducible local resets; the hosted migration is already applied.
