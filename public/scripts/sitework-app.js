@@ -7,7 +7,7 @@ const f=(v,d=3)=>isFinite(v)?v.toFixed(d):"–";
 const line=(a,b,c)=>`<div><span>${a}</span><b${c?` class="${c}"`:""}>${b}</b></div>`;
 
 /* Tabs */
-const tabs=[["t-home","Home"],["t-coord","Coordinates"],["t-inv","Inverse"],["t-trav","Traverse"],["t-lev","Levelling"],["t-ts","Total station"],["t-res","Resection"],["t-cur","Curves"],["t-misc","Area & units"],["t-xf","Transform"],["t-vc","Vertical"],["t-ew","Earthwork"],["t-bk","Booking"],["t-job","Jobs"],["t-dt","Data"],["t-rp","Report"],["t-gps","GPS"],["t-ex","Export"],["t-qt","Quantities"],["t-bq","Estimate"],["t-sc","Schedule"],["t-lg","Site log"],["t-wt","Site tools"]];
+const tabs=[["t-home","Home"],["t-coord","Coordinates"],["t-inv","Inverse"],["t-trav","Traverse"],["t-lev","Levelling"],["t-ts","Total station"],["t-res","Resection"],["t-cur","Curves"],["t-misc","Area & units"],["t-xf","Transform"],["t-vc","Vertical"],["t-ew","Earthwork"],["t-bk","Booking"],["t-job","Jobs"],["t-dt","Data"],["t-rp","Report"],["t-gps","GPS"],["t-ex","Export"],["t-qt","Quantities"],["t-bq","Estimate"],["t-sc","Schedule"],["t-lg","Site log"],["t-wt","Site tools"],["t-account","Account"]];
 tabs.forEach(([id,name],i)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("role","tab");b.onclick=()=>show(id);b.dataset.id=id;$("tabs").appendChild(b)});
 function show(id){tabs.forEach(([t])=>$(t).classList.toggle("on",t===id));[...$("tabs").children].forEach(b=>b.setAttribute("aria-selected",b.dataset.id===id));try{history.replaceState(null,"","#"+id.slice(2))}catch(e){}}
 const h0=location.hash.slice(1)||"home";show($("t-"+h0)?"t-"+h0:"t-home");
