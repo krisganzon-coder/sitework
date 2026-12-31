@@ -5,3 +5,50 @@ function harness(config){const nodes={},storage={_ready:()=>true,setItem:async(k
 test("cloud integration stays disabled when deployment config is absent",async()=>{const h=harness({});assert.equal(h.controller.isConfigured(),false);assert.equal(await h.controller.init(),false);assert.match(h.nodes["cloud-status"].textContent,/not configured/i)});
 test("email sign-in validates the address before contacting auth",async()=>{const h=harness({url:"https://example.supabase.co",publishableKey:"sb_publishable_test_key"});await assert.rejects(h.controller.signIn("not-an-email"),/valid email/i)});
 test("sync consent is stored locally only after checking the authenticated user",async()=>{const h=harness({url:"https://example.supabase.co",publishableKey:"sb_publishable_test_key"});await h.controller.init();assert.equal(await h.controller.saveSyncConsent(true),true);assert.deepEqual(h.storage.value,["sitework-cloud-sync-consent","true"]);assert.match(h.nodes["cloud-status"].textContent,/queued but not uploaded/i)});
+
+test("sync creates a workspace and project before uploading a queued job",async()=>{
+  const db={workspaces:[],workspace_members:[],projects:[],jobs:[],attachments:[]};
+  let nextId=0;
+  class Query{
+    constructor(table){this.table=table;this.action="select";this.values=[];this.filters=[];this.returning=false;}
+    select(){this.returning=true;return this;}
+    insert(values){this.action="insert";this.values=Array.isArray(values)?values:[values];return this;}
+    eq(k,v){this.filters.push([k,v]);return this;}
+    limit(){return this;}
+    async run(single){
+      const rows=db[this.table];
+      if(this.action==="select"){const found=rows.filter(r=>this.filters.every(([k,v])=>r[k]===v));return{data:single?(found[0]||null):found,error:null};}
+      const made=this.values.map(v=>{const r={...v,id:v.id||"row-"+(++nextId)};if(this.table==="jobs"){r.version=1;r.deleted_at=null;}rows.push(r);return r;});
+      return{data:this.returning?(single?made[0]:made):null,error:null};
+    }
+    maybeSingle(){return this.run(true);}
+    single(){return this.run(true);}
+    then(ok,no){return this.run(false).then(ok,no);}
+  }
+  const client={
+    auth:{getUser:async()=>({data:{user:{id:"user-1"}},error:null})},
+    from:t=>new Query(t),
+    rpc:async()=>({data:[],error:null}),
+    storage:{from:()=>({upload:async()=>({data:{},error:null})})}
+  };
+  const queue=[{id:"job:local-1",localId:"local-1",localVersion:1,name:"Bridge",operation:"upsert",attempts:0}];
+  const record={name:"Bridge",localId:"local-1",version:1,state:{note:"local"},photoIds:[]};
+  const values={"sitework-cloud-sync-consent":"true"};
+  const storage={
+    _ready:()=>true,getItem:k=>values[k]||null,setItem:async(k,v)=>{values[k]=v;},
+    queueAllJobsForSync:async()=>1,listSyncQueue:async()=>queue.map(x=>({...x})),
+    getJobRecord:async()=>record,recordRemoteJob:async(n,id,v,expected)=>{record.remoteId=id;record.remoteVersion=v;record.syncedLocalVersion=expected;return true;},
+    acknowledgeSyncQueueItem:async(id,v)=>{const i=queue.findIndex(x=>x.id===id&&x.localVersion===v);if(i<0)return false;queue.splice(i,1);return true;},
+    updateSyncQueueItem:async()=>true,saveSyncConflict:async()=>{},getPhotoBlob:async()=>null
+  };
+  const root={SITEWORK_SUPABASE_CONFIG:{url:"https://sitework.example.supabase.co",publishableKey:"publishable-test-key"},SiteworkStorage:storage,location:{origin:"https://sitework.example",pathname:"/"},navigator:{onLine:true},crypto:{randomUUID:()=>"conflict-1"}};
+  const cloud=createController(root,{createClient:()=>client});
+  const result=await cloud.syncNow();
+  assert.equal(result.synced,1);
+  assert.equal(result.remaining,0);
+  assert.equal(db.workspaces.length,1);
+  assert.equal(db.workspace_members.length,1);
+  assert.equal(db.projects.length,1);
+  assert.equal(db.jobs.length,1);
+  assert.equal(db.jobs[0].payload.note,"local");
+});
