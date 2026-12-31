@@ -331,6 +331,10 @@
       removeItem: removeItem,
       exportBackup: exportBackup,
       restoreBackup: restoreBackup,
+      close: async function () {
+        if (typeof adapter.close === "function") await adapter.close();
+        ready = false;
+      },
       _ready: function () { return ready; }
     };
   }
@@ -405,6 +409,13 @@
       put: function (store, value) { return request(store, "readwrite", s => s.put(value)); },
       delete: function (store, key) { return request(store, "readwrite", s => s.delete(key)); },
       clear: function (store) { return request(store, "readwrite", s => s.clear()); },
+      close: async function () {
+        if (dbPromise) {
+          const db = await dbPromise;
+          db.close();
+          dbPromise = null;
+        }
+      },
       replaceAll: async function (records) {
         const db = await openDb();
         return new Promise(function (resolve, reject) {
