@@ -78,7 +78,10 @@
         version: previous && previous.version ? previous.version + 1 : 1,
         updatedAt: new Date().toISOString(),
         state: snapshot,
-        photoIds: photoIds
+        photoIds: photoIds,
+        remoteId: previous && previous.remoteId ? previous.remoteId : null,
+        remoteVersion: previous && previous.remoteVersion != null ? previous.remoteVersion : null,
+        syncedLocalVersion: previous && previous.syncedLocalVersion != null ? previous.syncedLocalVersion : null
       };
       await adapter.put("jobs", record);
       const queueId = "job:" + record.localId;
