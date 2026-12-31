@@ -1,44 +1,85 @@
 # Supabase setup for Sitework
 
-Phase 3 provisions the hosted Supabase project and applies the cloud schema. It does not connect the app or upload local data.
+Phase 3 provides optional cloud accounts, shared workspaces and synchronization. Local IndexedDB remains the source of truth for offline use.
 
-## Required project settings
+## Hosted project
 
-1. Hosted project: `Sitework` (`kwnlfxhqymppepihulhk`, `ap-southeast-1`).
-2. Configure the Auth Site URL and allowed redirect URLs for the deployed web app and the mobile/desktop callback URLs before enabling sign-in.
-3. Enable email OTP or magic-link sign-in in Auth. Keep account creation optional in the app.
-4. Use only the project URL and publishable key in client applications. Never put a secret or service-role key in web, mobile, or desktop bundles.
-5. The reviewed schema in `schema.sql` has been applied to the hosted project as `sitework_phase_3_cloud_sync_foundation`; supporting foreign-key indexes were applied as `index_sitework_foreign_keys`.
-6. Security, performance, and health checks completed. No security findings or unindexed foreign-key findings remain; unused-index notices are expected on a new database with no workload yet.
-7. Generate and commit the local timestamped migration history with the Supabase CLI before relying on local reset/reproducible deployment workflows.
+- Project: `Sitework`
+- Project ref: `kwnlfxhqymppepihulhk`
+- Region: `ap-southeast-1` (Singapore)
+- API endpoint: `https://kwnlfxhqymppepihulhk.supabase.co`
+
+The following hosted migrations have been applied:
+
+- `20261231060429_sitework_phase_3_cloud_sync_foundation`
+- `20261231060453_index_sitework_foreign_keys`
+- `20261231070739_sitework_workspace_member_management`
+- `20261231070807_sitework_workspace_member_rpc_api`
+- `20261231071231_sitework_member_email_sync`
+- `20261231071401_sitework_membership_policy_consolidation`
+- `20261231071652_sitework_workspace_settings_sync`
+
+The consolidated schema is in `schema.sql`. The repository still needs CLI-generated timestamped migration files before local reset/reproducible deployment workflows can be relied on. No Desktop Commander device is connected, so the Supabase CLI could not be run in the development environment.
+
+## Required deployment configuration
+
+1. Configure Vercel build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Use a publishable key only; never place a secret or service-role key in client bundles.
+2. Set the Supabase Auth Site URL and allowed redirect URLs for the deployed web origin and the mobile/desktop callback URLs.
+3. Enable email OTP or magic-link delivery in Supabase Auth.
+4. Test sign-in, invite/add-member access, and cross-device sync in real browsers/devices after the deployment settings are applied.
+
+These deployment settings have not been changed. The app remains offline-capable until configuration is present.
 
 ## Data model
 
 - `profiles`: private user profile fields keyed to `auth.users`.
-- `workspaces` and `workspace_members`: account ownership and future team roles.
+- `workspaces` and `workspace_members`: ownership and team roles.
 - `projects`: workspace-scoped project metadata with a stable device-local identifier.
-- `jobs`: versioned JSON payloads that can represent the existing Sitework job state.
-- `attachments`: metadata for private photo/PDF objects stored in the `sitework-attachments` bucket.
+- `jobs`: versioned JSON payloads representing Sitework job state.
+- `attachments`: metadata for private photo/PDF objects in `sitework-attachments`.
+- `workspace_settings`: versioned, allowlisted preferences synchronized per workspace.
 
-## Access model
+All public application tables have RLS enabled. The private helper functions used by membership policies are not exposed through the Data API. Team role changes and membership removal are server-validated RPCs with owner/admin checks; users cannot grant themselves elevated roles.
 
-Every public table has RLS enabled. A signed-in user can only read their own profile and rows in workspaces where they have a membership. Owners, admins and editors can write project, job and attachment metadata; viewers are read-only. Workspace membership initialization permits only the authenticated workspace owner to insert their own `owner` membership. Invitations and role changes must be implemented later through a server-validated flow; clients cannot grant themselves elevated roles.
+## Team access
 
-Storage is private. Object paths must use `<workspace-id>/<project-id>/<job-id>/<file-name>`. Upload and modification require owner/admin/editor membership. The bucket accepts JPEG, PNG, WebP and PDF files up to 25 MB.
+- Owners and admins can view team membership.
+- Owners can assign the admin role. Admins can add editors/viewers and manage non-admin members.
+- Owners cannot be removed or demoted by team RPCs.
+- The account screen can add an existing Sitework account by email, change permitted roles, and remove members.
+- New users must sign in before they can be added. Email invitations for accounts that do not yet exist are not implemented; no invitation email is sent.
+- Viewers can download workspace data but cannot upload queued jobs or edit workspace settings.
 
-## Sync contract
+## Storage
 
-- IndexedDB remains the local source of truth and continues to work with no network or account.
-- Sync is disabled by default. No job, setting, or photo is uploaded before the user signs in and explicitly enables sync.
-- Each local record maps to a cloud row through a stable `local_id`; cloud UUIDs are not used as local primary keys.
-- Each job carries a monotonically increasing `version`. Updates must call `update_job_if_version` with the version last read; the database increments the version only when it still matches. A zero-row result is a conflict, not a successful save. The function runs as the caller and remains subject to RLS.
-- On conflict, preserve the local and remote versions as separate recoverable copies. Never silently use last-write-wins for field records.
-- Deletions use `deleted_at` tombstones until all connected devices have had a chance to observe them.
-- Photo bytes upload only after metadata sync succeeds; metadata is not marked synced until the object upload is confirmed.
-- A device-local IndexedDB v2 queue records job upserts and deletion tombstones. Repeated edits coalesce by stable local ID and increment a local version; queue metadata includes retry attempts, next retry time, and last error. Existing jobs can be seeded into the queue only after the user explicitly enables future sync. The queue is durable across restarts and is not a network uploader.
-- IndexedDB also stores both local and remote snapshots for unresolved conflicts. A conflict remains unresolved until the user explicitly chooses local, remote, or keep-both; both snapshots remain in the archive.
-- Sync acknowledgements are guarded by the local version so a slow network response cannot clear a newer edit. The account screen now has a separate Sync now action. After explicit consent, the client creates or reuses a personal workspace and default project, sends queued job metadata, uses compare-and-swap updates, records conflicts locally, and uploads private photo objects only after the job row is confirmed. Failed items receive exponential retry metadata; conflict items pause rather than repeatedly overwrite. The processor runs manually or on an online/15-minute background trigger after explicit sync consent. It uploads queued jobs and downloads cloud jobs plus their private attachments into IndexedDB on another device. It uploads queued jobs and downloads cloud jobs plus their private attachments into IndexedDB on another device. The account screen shows unresolved conflicts and supports keep-local, use-cloud, and keep-both decisions; both snapshots remain archived. Background scheduling, team workspace selection, remote attachment cleanup, and settings synchronization remain outstanding. Remote tombstones are pulled to clean local copies; locally modified jobs are conflicted rather than deleted. Sign-out disables sync and clears the in-memory client session without deleting local jobs.
+The attachment bucket is private. Paths use `<workspace-id>/<project-id>/<job-id>/<file-name>`. Upload, replacement and deletion require owner/admin/editor membership. The bucket accepts JPEG, PNG, WebP and PDF files up to 25 MB.
 
-## Current limitations
+After a job's row update is confirmed, Sitework uploads the current local attachments and removes obsolete remote attachment objects and metadata. When a job is deleted, its remote attachments are cleaned up as part of tombstone synchronization. If an object deletion fails, the queue item remains retryable.
 
-The hosted schema is live and verified. The repository still needs a CLI-generated timestamped migration file to mirror the hosted migration history for local reproducibility. The app now exposes an optional email magic-link account screen. The client loads the pinned Supabase JavaScript SDK only when cloud account configuration is present. Configure Vercel build variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (publishable key only), then add the deployed Sitework origin to Supabase Auth's Site URL / allowed redirect URLs and enable email OTP or magic-link delivery. Until those deployment settings are applied, the account screen remains inactive and offline use is unchanged. The app stores the user's future-sync preference locally after confirming a valid signed-in session; signing out clears that preference. The durable local queue, bidirectional job/photo sync path, and conflict-review UI are implemented. The workspace is currently a personal default workspace. Remote attachment cleanup, settings sync, online/periodic background scheduling, workspace selection, and member role management are implemented. Adding members currently requires an existing Sitework account; email invitations for people who have not signed in yet remain outstanding. The CLI-generated migration files are also outstanding. The client still requires Vercel build variables and Supabase Auth redirect/email configuration before live sign-in can be tested. No local jobs, settings, or photos have been uploaded.
+## Sync contract and privacy
+
+- IndexedDB remains the local source of truth and works without a network or account.
+- Cloud sync is disabled by default. Signing in alone does not upload jobs, settings, or photos.
+- Uploading starts only after the user explicitly enables sync. With consent enabled, sync can run manually or on online/15-minute background triggers while the app is active and online.
+- Job rows use stable `local_id` values and compare-and-swap version updates through `update_job_if_version`. A stale update becomes a conflict; Sitework does not silently overwrite field records.
+- Local queue acknowledgements are guarded by local version so a late network response cannot clear a newer edit.
+- Deletions use `deleted_at` tombstones. Modified local jobs are archived as conflicts rather than deleted.
+- Both local and remote conflict snapshots remain archived. The UI supports keep-local, use-cloud, and keep-both.
+- Private attachment bytes are not marked synced until the object upload is confirmed. Removed local attachments are cleaned up remotely after the job row is confirmed.
+- Workspace settings synchronize only `fst-role`, `fst-big`, `fst-crs`, and `fst-brand` metadata. `fst-lic` is excluded. Brand logo bytes remain local and are not uploaded by settings sync.
+- Settings use per-workspace versions and conflict detection. Simultaneous local and cloud edits are archived for explicit resolution.
+- Sign-out disables future sync but does not delete local jobs, settings, or photos.
+
+## Verification and remaining work
+
+Hosted Supabase checks have been run after schema changes. Security, performance and health checks currently report no findings at warning severity. The unused-index notices seen on a new project are informational.
+
+Remaining before this is production-ready:
+
+- Generate and commit CLI-created timestamped migration files from the hosted schema.
+- Configure Vercel variables and Supabase Auth redirects/email delivery.
+- Test real cross-device sync and team permissions using two or more authenticated accounts/devices.
+- Add email invitation delivery for new accounts.
+- Test background sync behavior in installed PWA/mobile/desktop shells; browser timers may be suspended by the operating system.
+
+No user jobs, settings, or photos have been uploaded as part of this implementation.
