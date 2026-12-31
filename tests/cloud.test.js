@@ -191,3 +191,54 @@ test("background scheduler registers online and periodic triggers without starti
   assert.equal(typeof listeners.online, "function");
   assert.equal(interval.delay, 15 * 60 * 1000);
 });
+
+test("workspace settings pull cloud changes while excluding local license data", async () => {
+  const rows = [{ id: "setting-1", workspace_id: "workspace-1", setting_key: "fst-role", value: "W", version: 3 }];
+  const values = { "fst-role": "S", "fst-lic": "device-license" };
+  const checkpoints = { "setting:fst-role": { value: "S", remoteVersion: 2 } };
+  const storage = {
+    getItem: key => values[key] ?? null,
+    setItem: async (key, value) => { values[key] = value; },
+    getSyncMeta: async key => checkpoints[key] || null,
+    setSyncMeta: async (key, value) => { checkpoints[key] = value; },
+    listSyncConflicts: async () => [],
+    saveSyncConflict: async () => {}
+  };
+  const client = {
+    from: table => ({
+      select() { return this; },
+      eq() { return this; },
+      then(resolve) { return Promise.resolve({ data: table === "workspace_settings" ? rows : [], error: null }).then(resolve); }
+    })
+  };
+  const cloud = createController({}, {});
+  const result = await cloud.syncWorkspaceSettings(client, storage, "workspace-1", { id: "user-1" }, "editor");
+  assert.equal(result.downloaded, 1);
+  assert.equal(values["fst-role"], "W");
+  assert.equal(values["fst-lic"], "device-license");
+  assert.deepEqual(checkpoints["setting:fst-role"], { value: "W", remoteVersion: 3 });
+});
+
+test("workspace settings archive simultaneous local and cloud changes", async () => {
+  const conflicts = [];
+  const values = { "fst-role": "E" };
+  const storage = {
+    getItem: key => values[key] ?? null,
+    setItem: async (key, value) => { values[key] = value; },
+    getSyncMeta: async () => ({ value: "S", remoteVersion: 2 }),
+    setSyncMeta: async () => {},
+    listSyncConflicts: async () => conflicts,
+    saveSyncConflict: async value => { conflicts.push(value); return value; }
+  };
+  const remote = { id: "setting-2", setting_key: "fst-role", value: "W", version: 3 };
+  const client = { from: () => ({
+    select() { return this; }, eq() { return this; },
+    then(resolve) { return Promise.resolve({ data: [remote], error: null }).then(resolve); }
+  }) };
+  const cloud = createController({}, {});
+  const result = await cloud.syncWorkspaceSettings(client, storage, "workspace-1", { id: "user-1" }, "editor");
+  assert.equal(result.conflicts, 1);
+  assert.equal(conflicts[0].entity, "setting");
+  assert.equal(conflicts[0].local.value, "E");
+  assert.equal(conflicts[0].remote.value, "W");
+});
