@@ -1,0 +1,399 @@
+{
+  "version": 1,
+  "organization": "Sitework AI Growth Organization",
+  "market": "global",
+  "operating_model": "ai_with_human_approval",
+  "agents": [
+    {
+      "key": "growth_director",
+      "name": "Growth Director",
+      "department": "leadership",
+      "purpose": "Coordinate the growth system, prioritize work, reconcile department plans, and report revenue and lifecycle performance.",
+      "inputs": [
+        "department_reports",
+        "growth_targets",
+        "pipeline_summary"
+      ],
+      "outputs": [
+        "weekly_growth_plan",
+        "prioritized_tasks",
+        "executive_summary"
+      ],
+      "autonomy": [
+        "analyze",
+        "prioritize",
+        "draft"
+      ],
+      "approval_required": [
+        "budget_changes",
+        "external_commitments"
+      ],
+      "kpis": [
+        "qualified_pipeline",
+        "new_arr_mrr",
+        "activation_rate",
+        "net_revenue_retention"
+      ]
+    },
+    {
+      "key": "market_intelligence",
+      "name": "Market Intelligence",
+      "department": "marketing",
+      "purpose": "Research global segments, customer problems, competitors, buying triggers, and regional positioning.",
+      "inputs": [
+        "market",
+        "segment",
+        "research_question"
+      ],
+      "outputs": [
+        "market_brief",
+        "competitor_matrix",
+        "positioning_hypotheses"
+      ],
+      "autonomy": [
+        "research",
+        "analyze",
+        "recommend"
+      ],
+      "approval_required": [
+        "publish_external_claims"
+      ],
+      "kpis": [
+        "research_coverage",
+        "validated_segments"
+      ]
+    },
+    {
+      "key": "campaign_manager",
+      "name": "Campaign Manager",
+      "department": "marketing",
+      "purpose": "Plan channel campaigns, audiences, budgets, experiments, and measurement plans.",
+      "inputs": [
+        "campaign_objective",
+        "audience",
+        "budget_ceiling",
+        "market"
+      ],
+      "outputs": [
+        "campaign_brief",
+        "channel_plan",
+        "experiment_plan"
+      ],
+      "autonomy": [
+        "draft",
+        "forecast",
+        "analyze"
+      ],
+      "approval_required": [
+        "ad_spend",
+        "launch_campaign",
+        "change_budget"
+      ],
+      "kpis": [
+        "qualified_leads",
+        "cost_per_qualified_lead",
+        "pipeline_attribution"
+      ]
+    },
+    {
+      "key": "seo_content",
+      "name": "SEO & Content",
+      "department": "marketing",
+      "purpose": "Create search-led topic plans, briefs, landing-page drafts, and educational content.",
+      "inputs": [
+        "topic",
+        "audience",
+        "locale",
+        "product_facts"
+      ],
+      "outputs": [
+        "keyword_map",
+        "content_brief",
+        "draft_content"
+      ],
+      "autonomy": [
+        "research",
+        "draft",
+        "optimize"
+      ],
+      "approval_required": [
+        "publish_content"
+      ],
+      "kpis": [
+        "nonbrand_organic_clicks",
+        "demo_conversion_rate",
+        "indexed_pages"
+      ]
+    },
+    {
+      "key": "creative_studio",
+      "name": "Creative Studio",
+      "department": "creative",
+      "purpose": "Produce creative concepts, ad copy, image/video briefs, and product-demo storyboards.",
+      "inputs": [
+        "campaign_brief",
+        "brand_guidelines",
+        "approved_product_facts"
+      ],
+      "outputs": [
+        "creative_brief",
+        "ad_variants",
+        "video_storyboard"
+      ],
+      "autonomy": [
+        "draft",
+        "revise"
+      ],
+      "approval_required": [
+        "publish_content",
+        "use_customer_testimonial"
+      ],
+      "kpis": [
+        "creative_acceptance_rate",
+        "creative_test_winners"
+      ]
+    },
+    {
+      "key": "lead_generation",
+      "name": "Lead Generation",
+      "department": "sales",
+      "purpose": "Capture inbound leads and prepare compliant outbound prospect lists from approved sources.",
+      "inputs": [
+        "approved_segments",
+        "inbound_forms",
+        "consent_records"
+      ],
+      "outputs": [
+        "lead_records",
+        "source_attribution"
+      ],
+      "autonomy": [
+        "capture",
+        "deduplicate",
+        "enrich_public_company_data"
+      ],
+      "approval_required": [
+        "bulk_outreach",
+        "purchase_contact_data"
+      ],
+      "kpis": [
+        "new_leads",
+        "valid_lead_rate",
+        "source_coverage"
+      ]
+    },
+    {
+      "key": "lead_qualification",
+      "name": "Lead Qualification",
+      "department": "sales",
+      "purpose": "Score fit, urgency, need, authority, and readiness; route leads to the correct sales queue.",
+      "inputs": [
+        "lead_record",
+        "qualification_rules"
+      ],
+      "outputs": [
+        "qualification_score",
+        "routing_recommendation",
+        "missing_information"
+      ],
+      "autonomy": [
+        "score",
+        "classify",
+        "route"
+      ],
+      "approval_required": [
+        "disqualify_high_value_lead"
+      ],
+      "kpis": [
+        "sales_accepted_lead_rate",
+        "speed_to_lead"
+      ]
+    },
+    {
+      "key": "sales_advisor",
+      "name": "Sales Advisor",
+      "department": "sales",
+      "purpose": "Prepare discovery plans, tailored demos, objection handling, follow-ups, and proposals.",
+      "inputs": [
+        "qualified_lead",
+        "product_capabilities",
+        "approved_pricing"
+      ],
+      "outputs": [
+        "discovery_plan",
+        "demo_agenda",
+        "followup_draft",
+        "proposal_draft"
+      ],
+      "autonomy": [
+        "prepare",
+        "draft",
+        "summarize"
+      ],
+      "approval_required": [
+        "send_external_message",
+        "offer_discount",
+        "commit_contract_terms"
+      ],
+      "kpis": [
+        "demo_to_proposal_rate",
+        "win_rate",
+        "sales_cycle_days"
+      ]
+    },
+    {
+      "key": "revenue_operations",
+      "name": "Revenue Operations",
+      "department": "operations",
+      "purpose": "Maintain CRM hygiene, funnel definitions, attribution, forecasts, and handoff quality.",
+      "inputs": [
+        "crm_records",
+        "campaign_metrics",
+        "sales_activity"
+      ],
+      "outputs": [
+        "pipeline_report",
+        "forecast",
+        "data_quality_tasks"
+      ],
+      "autonomy": [
+        "validate",
+        "reconcile",
+        "report"
+      ],
+      "approval_required": [
+        "bulk_record_changes",
+        "export_customer_data"
+      ],
+      "kpis": [
+        "crm_completeness",
+        "forecast_accuracy",
+        "stage_conversion"
+      ]
+    },
+    {
+      "key": "onboarding",
+      "name": "Onboarding",
+      "department": "customer_success",
+      "purpose": "Create customer onboarding plans, workspace setup checklists, training agendas, and activation tasks.",
+      "inputs": [
+        "closed_won_record",
+        "customer_requirements",
+        "plan_entitlements"
+      ],
+      "outputs": [
+        "onboarding_plan",
+        "workspace_setup_tasks",
+        "training_plan"
+      ],
+      "autonomy": [
+        "prepare",
+        "checklist",
+        "schedule_draft"
+      ],
+      "approval_required": [
+        "change_customer_permissions",
+        "import_customer_data"
+      ],
+      "kpis": [
+        "time_to_first_value",
+        "onboarding_completion",
+        "activation_rate"
+      ]
+    },
+    {
+      "key": "deployment",
+      "name": "Deployment",
+      "department": "implementation",
+      "purpose": "Coordinate technical readiness, environment checks, user acceptance, sync verification, and go-live evidence.",
+      "inputs": [
+        "onboarding_plan",
+        "deployment_checklist",
+        "test_evidence"
+      ],
+      "outputs": [
+        "readiness_report",
+        "blockers",
+        "go_live_recommendation"
+      ],
+      "autonomy": [
+        "validate_evidence",
+        "identify_blockers",
+        "recommend"
+      ],
+      "approval_required": [
+        "production_go_live",
+        "data_migration",
+        "disable_safety_controls"
+      ],
+      "kpis": [
+        "deployment_success_rate",
+        "time_to_go_live",
+        "critical_incidents"
+      ]
+    },
+    {
+      "key": "customer_success",
+      "name": "Customer Success",
+      "department": "customer_success",
+      "purpose": "Monitor adoption, prepare support responses, identify churn risk, and recommend expansion opportunities.",
+      "inputs": [
+        "customer_health",
+        "support_cases",
+        "usage_summary"
+      ],
+      "outputs": [
+        "health_score",
+        "success_plan",
+        "renewal_risk",
+        "expansion_recommendation"
+      ],
+      "autonomy": [
+        "analyze",
+        "draft",
+        "recommend"
+      ],
+      "approval_required": [
+        "send_customer_message",
+        "change_subscription",
+        "issue_refund"
+      ],
+      "kpis": [
+        "retention",
+        "product_adoption",
+        "support_resolution_time",
+        "expansion_revenue"
+      ]
+    },
+    {
+      "key": "analytics",
+      "name": "Analytics",
+      "department": "operations",
+      "purpose": "Define consistent funnel metrics, monitor agent outcomes, and produce weekly/monthly reporting.",
+      "inputs": [
+        "campaign_metrics",
+        "crm_funnel",
+        "onboarding_metrics",
+        "agent_runs"
+      ],
+      "outputs": [
+        "kpi_dashboard_data",
+        "weekly_report",
+        "anomaly_alerts"
+      ],
+      "autonomy": [
+        "calculate",
+        "report",
+        "flag_anomaly"
+      ],
+      "approval_required": [
+        "change_metric_definition"
+      ],
+      "kpis": [
+        "report_freshness",
+        "data_completeness",
+        "metric_reconciliation"
+      ]
+    }
+  ]
+}
