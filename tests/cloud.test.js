@@ -171,7 +171,8 @@ test("workspace member actions call server-validated RPCs", async () => {
   };
   const root = {
     SITEWORK_SUPABASE_CONFIG: { url: "https://sitework.example.supabase.co", publishableKey: "publishable-test-key" },
-    SiteworkStorage: storage
+    SiteworkStorage: storage,
+    location: { origin: "https://sitework.example", pathname: "/" }
   };
   const cloud = createController(root, { createClient: () => client });
   await cloud.addTeamMember(" teammate@example.com ", "editor");
