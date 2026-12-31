@@ -30,7 +30,7 @@ Preview the production bundle:
 npm run preview
 ```
 
-Run calculation tests:
+Run calculation and regression tests:
 
 ```sh
 npm test
@@ -64,10 +64,10 @@ Sitework stores jobs, preferences, report branding and site-photo blobs locally 
 
 Use **Jobs → Full backup and restore** to export all jobs, settings and photos as a portable JSON backup. Keep a copy outside the browser/device. Restoring a backup replaces the current local Sitework data on that device.
 
-Storage remains device-local and works offline. This phase does not add accounts, cloud sync or payment dependencies.
+Storage remains device-local and works offline. Phase 2 adds no accounts or cloud sync.
 
-Run storage regression tests with:
+## Phase 3 cloud foundation
 
-```sh
-npm test
-```
+The Phase 3 branch adds a reviewed Supabase schema and access-model documentation for optional accounts, workspaces, projects, versioned jobs and private attachments. Cloud sync is opt-in and is not wired into the app yet. Local IndexedDB remains the source of truth until the sync queue, conflict recovery and user controls are implemented and tested.
+
+See [Supabase setup and sync contract](supabase/README.md) before provisioning or applying the schema.
