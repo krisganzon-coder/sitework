@@ -222,13 +222,57 @@
           dataUrlToBlob(photo.d);
         }
       }
-      for (const store of STORES) await adapter.clear(store);
-      Object.keys(settingsCache).forEach(function (key) { delete settingsCache[key]; });
-      for (const job of backup.jobs) await saveJob(job.name, job.state);
-      for (const key of Object.keys(backup.settings)) {
-        if (SETTING_KEYS.includes(key)) await setItem(key, backup.settings[key]);
+      const replacement = { jobs: [], photos: [], settings: [], meta: [
+        { key: "legacy-migration-v1", value: true }
+      ] };
+      for (const job of backup.jobs) {
+        const state = clone(job.state);
+        const photoRefs = [];
+        for (const photo of state.photos || []) {
+          const id = makeId();
+          const blob = dataUrlToBlob(photo.d);
+          replacement.photos.push({ id: id, blob: blob, type: blob.type });
+          photoRefs.push({ id: id, caption: photo.c || "" });
+        }
+        state.photos = [];
+        replacement.jobs.push({
+          name: job.name.trim(),
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          state: state,
+          photoIds: photoRefs
+        });
       }
-      await adapter.put("meta", { key: "legacy-migration-v1", value: true });
+      for (const key of Object.keys(backup.settings)) {
+        if (!SETTING_KEYS.includes(key)) continue;
+        const value = String(backup.settings[key]);
+        if (key === "fst-brand") {
+          let brand = {};
+          try { brand = JSON.parse(value) || {}; } catch (e) { brand = {}; }
+          let photoId = null;
+          if (brand.lg && brand.lg.startsWith("data:")) {
+            photoId = makeId();
+            const blob = dataUrlToBlob(brand.lg);
+            replacement.photos.push({ id: photoId, blob: blob, type: blob.type });
+          }
+          delete brand.lg;
+          replacement.settings.push({ key: key, value: brand, photoId: photoId });
+        } else {
+          replacement.settings.push({ key: key, value: value });
+        }
+      }
+      if (typeof adapter.replaceAll === "function") {
+        await adapter.replaceAll(replacement);
+      } else {
+        for (const store of STORES) await adapter.clear(store);
+        for (const store of STORES) {
+          for (const record of replacement[store]) await adapter.put(store, record);
+        }
+      }
+      Object.keys(settingsCache).forEach(function (key) { delete settingsCache[key]; });
+      for (const record of replacement.settings) {
+        settingsCache[record.key] = await getSettingValue(record.key);
+      }
       return backup.jobs.length;
     }
 
@@ -293,7 +337,21 @@
       getAll: function (store) { return request(store, "readonly", s => s.getAll()); },
       put: function (store, value) { return request(store, "readwrite", s => s.put(value)); },
       delete: function (store, key) { return request(store, "readwrite", s => s.delete(key)); },
-      clear: function (store) { return request(store, "readwrite", s => s.clear()); }
+      clear: function (store) { return request(store, "readwrite", s => s.clear()); },
+      replaceAll: async function (records) {
+        const db = await openDb();
+        return new Promise(function (resolve, reject) {
+          const tx = db.transaction(STORES, "readwrite");
+          for (const store of STORES) {
+            const objectStore = tx.objectStore(store);
+            objectStore.clear();
+            for (const record of records[store]) objectStore.put(record);
+          }
+          tx.oncomplete = function () { resolve(true); };
+          tx.onerror = function () { reject(tx.error || new Error("Backup restore failed.")); };
+          tx.onabort = function () { reject(tx.error || new Error("Backup restore was cancelled.")); };
+        });
+      }
     };
     return createStorage(adapter, legacyStorage);
   }
