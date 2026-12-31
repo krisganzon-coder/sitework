@@ -1,0 +1,31 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const schema = fs.readFileSync(path.join(__dirname, "../supabase/schema.sql"), "utf8");
+
+test("cloud schema enables RLS on every exposed Sitework table", () => {
+  for (const table of ["profiles", "workspaces", "workspace_members", "projects", "jobs", "attachments"]) {
+    assert.match(schema, new RegExp("alter table public\\." + table + " enable row level security", "i"));
+  }
+});
+
+test("cloud schema never grants public or anonymous access to private data", () => {
+  assert.doesNotMatch(schema, /to\\s+(public|anon)\\b/i);
+  assert.doesNotMatch(schema, /service_role|raw_user_meta_data|user_metadata/i);
+});
+
+test("job writes are membership-scoped and preserve optimistic versions", () => {
+  assert.match(schema, /version bigint not null default 1/i);
+  assert.match(schema, /unique \\(project_id, local_id\\)/i);
+  assert.match(schema, /editors can update jobs[\\s\\S]*?with check/i);
+  assert.match(schema, /updated_by = \\(select auth\\.uid\\(\\)\\)/i);
+});
+
+test("attachment storage is private and constrained by membership", () => {
+  assert.match(schema, /'sitework-attachments',[\\s\\S]*?false/i);
+  assert.match(schema, /create policy "workspace members can read attachment objects"/i);
+  assert.match(schema, /create policy "editors can upload attachment objects"/i);
+  assert.match(schema, /file_size_limit/i);
+});
