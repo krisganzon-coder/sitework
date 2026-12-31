@@ -42,3 +42,19 @@ test("workspace membership lookup avoids recursive RLS evaluation", () => {
   assert.match(schema, /revoke all on function private\.is_workspace_member\(uuid\) from public/i);
   assert.match(schema, /or \(select private\.is_workspace_member\(id\)\)/i);
 });
+
+test("cloud schema indexes foreign-key access paths", () => {
+  for (const index of [
+    "workspaces_owner_idx",
+    "projects_created_by_idx",
+    "jobs_created_by_idx",
+    "jobs_updated_by_idx",
+    "jobs_project_workspace_idx",
+    "attachments_workspace_idx",
+    "attachments_project_idx",
+    "attachments_created_by_idx",
+    "attachments_job_workspace_idx"
+  ]) {
+    assert.match(schema, new RegExp("create index if not exists " + index, "i"));
+  }
+});
