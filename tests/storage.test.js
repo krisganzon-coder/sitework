@@ -7,8 +7,8 @@ const path = require("node:path");
 const { Script } = require("node:vm");
 
 function memoryAdapter(failReplace = false) {
-  const stores = new Map(["jobs", "photos", "settings", "meta"].map(name => [name, new Map()]));
-  const keyFor = (store, value) => store === "jobs" ? value.name : store === "photos" ? value.id : value.key;
+  const stores = new Map(["jobs", "photos", "settings", "meta", "syncQueue", "conflicts"].map(name => [name, new Map()]));
+  const keyFor = (store, value) => store === "jobs" ? value.name : (store === "photos" || store === "syncQueue" || store === "conflicts") ? value.id : value.key;
   const copy = value => value === undefined ? undefined : structuredClone(value);
   return {
     stores,
@@ -245,4 +245,76 @@ test("keeps existing data when an atomic backup replacement fails", async () => 
   await assert.rejects(storage.restoreBackup(backup), /quota failure/);
   assert.ok(await storage.loadJob("Keep existing"));
   assert.equal(await storage.loadJob("Replacement"), null);
+});
+
+
+test("queues job changes locally and coalesces repeated edits", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  await storage.saveJob("Queue test", { F: { note: "first" }, photos: [] });
+  const first = (await storage.listSyncQueue())[0];
+  assert.equal(first.operation, "upsert");
+  assert.equal(first.attempts, 0);
+  await storage.saveJob("Queue test", { F: { note: "second" }, photos: [] });
+  const queue = await storage.listSyncQueue();
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].localId, first.localId);
+  assert.equal((await storage.listJobs())[0].localId, first.localId);
+});
+
+test("deleting a job leaves a durable tombstone in the local sync queue", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  await storage.saveJob("Delete queue test", { F: {}, photos: [] });
+  const record = (await storage.listJobs())[0];
+  assert.equal(await storage.deleteJob("Delete queue test"), true);
+  const queue = await storage.listSyncQueue();
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].operation, "delete");
+  assert.equal(queue[0].localId, record.localId);
+  assert.equal(await storage.loadJob("Delete queue test"), null);
+});
+
+test("preserves both versions in a conflict archive and requires explicit resolution", async () => {
+  const storage = createStorage(memoryAdapter(), null);
+  await storage.init();
+  await storage.saveSyncConflict({
+    id: "conflict-1", localId: "local-1",
+    local: { version: 3, payload: { note: "local edit" } },
+    remote: { version: 4, payload: { note: "remote edit" } }
+  });
+  await assert.rejects(storage.resolveSyncConflict("conflict-1", "overwrite"), /Choose local/);
+  const saved = (await storage.listSyncConflicts())[0];
+  assert.equal(saved.status, "unresolved");
+  assert.equal(saved.local.payload.note, "local edit");
+  assert.equal(saved.remote.payload.note, "remote edit");
+  assert.equal(await storage.resolveSyncConflict("conflict-1", "keep-both"), true);
+  assert.equal((await storage.listSyncConflicts())[0].resolution, "keep-both");
+});
+
+test("IndexedDB schema upgrade creates durable sync and conflict stores", async () => {
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("sitework-local");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+  });
+  const storage = createIndexedDbStorage(indexedDB, null);
+  try {
+    await storage.init();
+    await storage.saveJob("IndexedDB queue", { F: {}, photos: [] });
+    assert.equal((await storage.listSyncQueue()).length, 1);
+    await storage.saveSyncConflict({
+      id: "idb-conflict", local: { version: 1 }, remote: { version: 2 }
+    });
+    assert.equal((await storage.listSyncConflicts()).length, 1);
+  } finally {
+    await storage.close();
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("sitework-local");
+      request.onsuccess = resolve;
+      request.onerror = () => reject(request.error);
+    });
+  }
 });
