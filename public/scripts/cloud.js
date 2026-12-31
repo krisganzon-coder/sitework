@@ -11,7 +11,7 @@
 
   function createController(root,dependencies){
     const deps=dependencies||{},doc=root.document,config=root.SITEWORK_SUPABASE_CONFIG||{};
-    let client=null,subscription=null,syncConsent=false;
+    let client=null,subscription=null,syncConsent=false,syncInProgress=false,lastBackgroundSync=0,backgroundTimer=null;
 
     function el(id){return doc&&doc.getElementById(id)}
     function status(message,kind){
@@ -61,6 +61,7 @@
         const sb=await getClient(),result=await sb.auth.getUser();
         if(result.error&&result.error.name!=="AuthSessionMissingError")throw result.error;
         const user=result.data&&result.data.user;
+        scheduleBackgroundSync();
         const storage=root.SiteworkStorage&&root.SiteworkStorage._ready()?root.SiteworkStorage:null;
         syncConsent=!!(user&&storage&&storage.getItem("sitework-cloud-sync-consent")==="true");
         const consent=el("cloud-sync-consent");
@@ -233,7 +234,7 @@
     async function syncDelete(sb,storage,item,project){
       const remote=await fetchRemoteJob(sb,project.projectId,item.localId);
       if(!remote)return(await storage.acknowledgeSyncQueueItem(item.id,item.localVersion))?"synced":"changed";
-      if(remote.deleted_at)return(await storage.acknowledgeSyncQueueItem(item.id,item.localVersion))?"synced":"changed";
+      if(remote.deleted_at){await cleanupRemoteAttachments(sb,remote,{photoIds:[]});return(await storage.acknowledgeSyncQueueItem(item.id,item.localVersion))?"synced":"changed";}
       if(item.remoteVersion==null||remote.version!==item.remoteVersion){
         await saveConflict(storage,item,{deleted:true,localVersion:item.localVersion},remote);return"conflict";
       }
@@ -247,6 +248,7 @@
         const latest=await fetchRemoteJob(sb,project.projectId,item.localId);
         await saveConflict(storage,item,{deleted:true,localVersion:item.localVersion},latest||remote);return"conflict";
       }
+      await cleanupRemoteAttachments(sb,row,{photoIds:[]});
       return(await storage.acknowledgeSyncQueueItem(item.id,item.localVersion))?"synced":"changed";
     }
     async function cleanupRemoteAttachments(sb,remoteJob,localRecord){
@@ -358,7 +360,7 @@
         attempts:attempts,nextAttemptAt:Date.now()+delay,lastError:String(error&&error.message||error||"Sync failed").slice(0,500),status:"retry"
       });
     }
-    async function syncNow(){
+    async function performSyncNow(){
       const user=await currentUser(),storage=getStorage();
       if(storage.getItem("sitework-cloud-sync-consent")!=="true")throw new Error("Enable and save cloud-sync consent before syncing.");
       if(root.navigator&&root.navigator.onLine===false)throw new Error("You are offline. Your jobs remain safely queued on this device.");
@@ -448,6 +450,25 @@
       await refreshTeam();status("Existing Sitework account added to the workspace. They can sign in and sync to access shared jobs.");
       return result.data;
     }
+    async function syncNow(){
+      if(syncInProgress)return{skipped:true};
+      syncInProgress=true;
+      try{return await performSyncNow()}finally{syncInProgress=false}
+    }
+    function scheduleBackgroundSync(){
+      if(!root.addEventListener||root.__siteworkCloudSchedulerInstalled)return;
+      root.__siteworkCloudSchedulerInstalled=true;
+      const run=()=>{
+        if(!syncConsent||!root.navigator||root.navigator.onLine===false)return;
+        if(doc&&doc.visibilityState==="hidden")return;
+        if(Date.now()-lastBackgroundSync<60000)return;
+        lastBackgroundSync=Date.now();
+        syncNow().catch(error=>status(error.message||"Background sync paused; your local changes remain queued.","warn"));
+      };
+      root.addEventListener("online",run);
+      if(doc)doc.addEventListener("visibilitychange",()=>{if(doc.visibilityState==="visible")run()});
+      if(typeof root.setInterval==="function")backgroundTimer=root.setInterval(run,15*60*1000);
+    }
     function bind(){
       const form=el("cloud-signin");
       if(form)form.addEventListener("submit",async event=>{
@@ -471,7 +492,7 @@
         finally{sync.disabled=false}
       });
     }
-    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,pullRemoteJobs,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,isConfigured:configured};
+    return{init,bind,signIn,signOut,saveSyncConsent,syncNow,performSyncNow,pullRemoteJobs,refreshConflicts,resolveConflict,listWorkspaces,selectWorkspace,refreshWorkspaces,refreshTeam,addTeamMember,cleanupRemoteAttachments,scheduleBackgroundSync,isConfigured:configured};
   }
   return{createController};
 });
