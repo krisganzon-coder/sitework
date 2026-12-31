@@ -6,8 +6,8 @@
   "use strict";
 
   const DB_NAME = "sitework-local";
-  const DB_VERSION = 1;
-  const STORES = ["jobs", "photos", "settings", "meta"];
+  const DB_VERSION = 2;
+  const STORES = ["jobs", "photos", "settings", "meta", "syncQueue", "conflicts"];
   const SETTING_KEYS = ["fst-lic", "fst-brand", "fst-role", "fst-big", "fst-crs"];
 
   function makeId() {
@@ -74,12 +74,23 @@
       snapshot.photos = [];
       const record = {
         name: cleanName,
-        version: 1,
+        localId: previous && previous.localId ? previous.localId : makeId(),
+        version: previous && previous.version ? previous.version : 1,
         updatedAt: new Date().toISOString(),
         state: snapshot,
         photoIds: photoIds
       };
       await adapter.put("jobs", record);
+      const queueId = "job:" + record.localId;
+      const queued = await adapter.get("syncQueue", queueId);
+      await adapter.put("syncQueue", {
+        id: queueId, entity: "job", localId: record.localId, name: cleanName,
+        remoteId: previous && previous.remoteId ? previous.remoteId : null,
+        operation: "upsert",
+        createdAt: queued ? queued.createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        attempts: queued ? queued.attempts : 0, nextAttemptAt: 0, lastError: null
+      });
       for (const oldRef of (previous && previous.photoIds) || []) {
         const oldId = typeof oldRef === "string" ? oldRef : oldRef.id;
         if (!photoIds.some(ref => ref.id === oldId)) await adapter.delete("photos", oldId);
@@ -103,6 +114,15 @@
     async function deleteJob(name) {
       const record = await adapter.get("jobs", name);
       if (!record) return false;
+      const queueId = "job:" + (record.localId || name);
+      const queued = await adapter.get("syncQueue", queueId);
+      await adapter.put("syncQueue", {
+        id: queueId, entity: "job", localId: record.localId || name, name: name,
+        remoteId: record.remoteId || null, operation: "delete",
+        createdAt: queued ? queued.createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        attempts: queued ? queued.attempts : 0, nextAttemptAt: 0, lastError: null
+      });
       await adapter.delete("jobs", name);
       for (const ref of record.photoIds || []) await adapter.delete("photos", typeof ref === "string" ? ref : ref.id);
       return true;
@@ -113,6 +133,61 @@
       return records.sort(function (a, b) {
         return String(a.name).localeCompare(String(b.name));
       });
+    }
+
+    async function listSyncQueue() {
+      return (await adapter.getAll("syncQueue")).sort((a, b) =>
+        String(a.createdAt).localeCompare(String(b.createdAt)));
+    }
+
+    async function updateSyncQueueItem(id, changes) {
+      const current = await adapter.get("syncQueue", id);
+      if (!current) return false;
+      await adapter.put("syncQueue", Object.assign({}, current, clone(changes || {}), {
+        id: current.id, updatedAt: new Date().toISOString()
+      }));
+      return true;
+    }
+
+    async function removeSyncQueueItem(id) {
+      await adapter.delete("syncQueue", id);
+      return true;
+    }
+
+    async function saveSyncConflict(conflict) {
+      if (!conflict || !conflict.id || !conflict.local || !conflict.remote) {
+        throw new Error("A sync conflict requires an id and both local and remote versions.");
+      }
+      const record = {
+        id: String(conflict.id), entity: conflict.entity || "job",
+        localId: conflict.localId || null,
+        createdAt: conflict.createdAt || new Date().toISOString(),
+        local: clone(conflict.local), remote: clone(conflict.remote), status: "unresolved"
+      };
+      await adapter.put("conflicts", record);
+      return record;
+    }
+
+    async function listSyncConflicts() {
+      return (await adapter.getAll("conflicts")).sort((a, b) =>
+        String(a.createdAt).localeCompare(String(b.createdAt)));
+    }
+
+    async function resolveSyncConflict(id, resolution) {
+      const record = await adapter.get("conflicts", id);
+      if (!record) return false;
+      if (!["local", "remote", "keep-both"].includes(resolution)) {
+        throw new Error("Choose local, remote, or keep-both to resolve this conflict.");
+      }
+      await adapter.put("conflicts", Object.assign({}, record, {
+        status: "resolved", resolution: resolution, resolvedAt: new Date().toISOString()
+      }));
+      return true;
+    }
+
+    async function getPhotoBlob(id) {
+      const record = await adapter.get("photos", id);
+      return record && record.blob ? record.blob : null;
     }
 
     async function getSettingValue(key) {
@@ -266,9 +341,12 @@
           dataUrlToBlob(photo.d);
         }
       }
-      const replacement = { jobs: [], photos: [], settings: [], meta: [
-        { key: "legacy-migration-v1", value: true }
-      ] };
+      const replacement = {
+        jobs: [], photos: [], settings: [],
+        meta: [{ key: "legacy-migration-v1", value: true }],
+        syncQueue: await adapter.getAll("syncQueue"),
+        conflicts: await adapter.getAll("conflicts")
+      };
       for (const job of backup.jobs) {
         const state = clone(job.state);
         const photoRefs = [];
@@ -279,12 +357,16 @@
           photoRefs.push({ id: id, caption: photo.c || "" });
         }
         state.photos = [];
+        const localId = makeId();
         replacement.jobs.push({
-          name: job.name.trim(),
-          version: 1,
-          updatedAt: new Date().toISOString(),
-          state: state,
-          photoIds: photoRefs
+          name: job.name.trim(), localId: localId, version: 1,
+          updatedAt: new Date().toISOString(), state: state, photoIds: photoRefs
+        });
+        replacement.syncQueue.push({
+          id: "job:" + localId, entity: "job", localId: localId,
+          name: job.name.trim(), remoteId: null, operation: "upsert",
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+          attempts: 0, nextAttemptAt: 0, lastError: null
         });
       }
       for (const key of Object.keys(backup.settings)) {
@@ -328,6 +410,13 @@
       listJobs: listJobs,
       getItem: getItem,
       setItem: setItem,
+      listSyncQueue: listSyncQueue,
+      updateSyncQueueItem: updateSyncQueueItem,
+      removeSyncQueueItem: removeSyncQueueItem,
+      saveSyncConflict: saveSyncConflict,
+      listSyncConflicts: listSyncConflicts,
+      resolveSyncConflict: resolveSyncConflict,
+      getPhotoBlob: getPhotoBlob,
       removeItem: removeItem,
       exportBackup: exportBackup,
       restoreBackup: restoreBackup,
@@ -361,6 +450,8 @@
             if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos", { keyPath: "id" });
             if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
             if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
+            if (!db.objectStoreNames.contains("syncQueue")) db.createObjectStore("syncQueue", { keyPath: "id" });
+            if (!db.objectStoreNames.contains("conflicts")) db.createObjectStore("conflicts", { keyPath: "id" });
           };
           request.onsuccess = function () {
             const db = request.result;
