@@ -30,7 +30,7 @@ Storage is private. Object paths must use `<workspace-id>/<project-id>/<job-id>/
 - IndexedDB remains the local source of truth and continues to work with no network or account.
 - Sync is disabled by default. No job, setting, or photo is uploaded before the user signs in and explicitly enables sync.
 - Each local record maps to a cloud row through a stable `local_id`; cloud UUIDs are not used as local primary keys.
-- Each job carries a monotonically increasing `version`. A client update must include the version it last read and only commit if that version still matches. A zero-row update is a conflict, not a successful save.
+- Each job carries a monotonically increasing `version`. Updates must call `update_job_if_version` with the version last read; the database increments the version only when it still matches. A zero-row result is a conflict, not a successful save. The function runs as the caller and remains subject to RLS.
 - On conflict, preserve the local and remote versions as separate recoverable copies. Never silently use last-write-wins for field records.
 - Deletions use `deleted_at` tombstones until all connected devices have had a chance to observe them.
 - Photo bytes upload only after metadata sync succeeds; metadata is not marked synced until the object upload is confirmed.
