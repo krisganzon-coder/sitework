@@ -260,7 +260,7 @@
         try{
           const result=item.operation==="delete"?
             await syncDelete(sb,storage,item,workspace):
-            await syncUpsert(sb,storage,item,workspace,user);
+            await syncUpsert(sb,storage,item,workspace,workspace,user);
           if(result==="synced")synced++;
           else if(result==="conflict")conflicts++;
         }catch(error){failed++;await recordRetry(storage,item,error)}
