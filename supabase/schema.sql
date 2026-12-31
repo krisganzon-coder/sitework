@@ -128,13 +128,7 @@ create policy "Workspace owners can delete workspaces"
 -- Invitations and role changes are intentionally reserved for a later server-validated flow.
 create policy "Members can read their own membership"
   on public.workspace_members for select to authenticated
-  using (
-    user_id = (select auth.uid())
-    or exists (
-      select 1 from public.workspaces w
-      where w.id = workspace_id and w.owner_id = (select auth.uid())
-    )
-  );
+  using (user_id = (select auth.uid()));
 create policy "Workspace owners can initialize their membership"
   on public.workspace_members for insert to authenticated
   with check (
@@ -361,3 +355,32 @@ grant select, insert on public.workspace_members to authenticated;
 grant select, insert, update, delete on public.projects to authenticated;
 grant select, insert, update, delete on public.jobs to authenticated;
 grant select, insert, update, delete on public.attachments to authenticated;
+
+-- Compare-and-swap update: stale clients receive zero rows and must preserve
+-- both versions locally rather than silently overwriting the remote record.
+create or replace function public.update_job_if_version(
+  p_job_id uuid,
+  p_expected_version bigint,
+  p_name text,
+  p_payload jsonb,
+  p_deleted_at timestamptz default null
+)
+returns setof public.jobs
+language sql
+security invoker
+set search_path = pg_catalog, public
+as $$
+  update public.jobs
+  set name = p_name,
+      payload = p_payload,
+      version = version + 1,
+      updated_by = auth.uid(),
+      updated_at = now(),
+      deleted_at = p_deleted_at
+  where id = p_job_id
+    and version = p_expected_version
+  returning *;
+$$;
+
+revoke all on function public.update_job_if_version(uuid, bigint, text, jsonb, timestamptz) from public;
+grant execute on function public.update_job_if_version(uuid, bigint, text, jsonb, timestamptz) to authenticated;
