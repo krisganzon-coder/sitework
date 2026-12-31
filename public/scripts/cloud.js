@@ -69,10 +69,12 @@
         status(user?(syncConsent?"Cloud sync is enabled. Select Sync now to send queued jobs and photos.":"Account session restored. Sync is off; local data stays on this device."):"Sign in is optional. Your local jobs and photos stay on this device.");
         if(!subscription){
           const state=sb.auth.onAuthStateChange((_event,session)=>{
-            syncConsent=false;
-            setAccount(session&&session.user);
-            const checkbox=el("cloud-sync-consent");if(checkbox)checkbox.checked=false;
-            status(session&&session.user?"Signed in. Cloud sync remains off until you explicitly enable it.":"Signed out. Local jobs and photos remain available.");
+            const user=session&&session.user;
+            const storage=root.SiteworkStorage&&root.SiteworkStorage._ready()?root.SiteworkStorage:null;
+            syncConsent=!!(user&&storage&&storage.getItem("sitework-cloud-sync-consent")==="true");
+            setAccount(user);
+            const checkbox=el("cloud-sync-consent");if(checkbox)checkbox.checked=syncConsent;
+            status(user?(syncConsent?"Account session active. Cloud sync is enabled; select Sync now to continue.":"Signed in. Cloud sync remains off until you explicitly enable it."):"Signed out. Local jobs and photos remain available.");
           });
           subscription=state.data&&state.data.subscription;
         }
