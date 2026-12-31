@@ -149,6 +149,8 @@
         const id = "job:" + job.localId;
         const queued = await adapter.get("syncQueue", id);
         if (queued && queued.operation === "delete") continue;
+        if (queued && queued.status === "conflict") continue;
+        if (!queued && job.syncedLocalVersion === (job.version || 1)) continue;
         await adapter.put("syncQueue", {
           id: id, entity: "job", localId: job.localId, localVersion: job.version || 1, name: job.name,
           remoteId: job.remoteId || null, operation: "upsert",
@@ -165,6 +167,7 @@
       if (!record || record.version !== expectedVersion) return false;
       record.remoteId = remoteId;
       record.remoteVersion = remoteVersion;
+      record.syncedLocalVersion = expectedVersion;
       record.syncedAt = new Date().toISOString();
       await adapter.put("jobs", record);
       const id = "job:" + record.localId;
@@ -180,6 +183,7 @@
       if (!record || record.version !== expectedVersion) return false;
       record.remoteId = remoteId;
       record.remoteVersion = remoteVersion;
+      record.syncedLocalVersion = expectedVersion;
       record.lastRemoteSyncAt = new Date().toISOString();
       await adapter.put("jobs", record);
       return true;
