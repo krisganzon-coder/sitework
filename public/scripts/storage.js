@@ -171,7 +171,7 @@
       await adapter.put("jobs", record);
       const queueId = "job:" + remote.local_id;
       const queued = await adapter.get("syncQueue", queueId);
-      if (queued && queued.status === "conflict") await adapter.delete("syncQueue", queueId);
+      if (queued) await adapter.delete("syncQueue", queueId);
       for (const oldRef of (previous && previous.photoIds) || []) {
         const oldId = typeof oldRef === "string" ? oldRef : oldRef.id;
         if (!photoIds.some(ref => ref.id === oldId)) await adapter.delete("photos", oldId);
