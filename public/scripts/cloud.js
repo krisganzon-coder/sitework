@@ -153,11 +153,12 @@
       return result.data;
     }
     async function saveConflict(storage,item,local,remote){
-      const conflict=await storage.saveSyncConflict({
-        id:makeId(),entity:"job",localId:item.localId,
-        local:local,remote:remote
+      const existing=await storage.listSyncConflicts();
+      const duplicate=existing.find(conflict=>conflict.status!=="resolved"&&conflict.localId===item.localId&&conflict.remote&&remote&&conflict.remote.id===remote.id&&conflict.remote.version===remote.version);
+      const conflict=duplicate||await storage.saveSyncConflict({
+        id:makeId(),entity:"job",localId:item.localId,local:local,remote:remote
       });
-      await storage.updateSyncQueueItem(item.id,{status:"conflict",lastError:"A newer remote version exists.",nextAttemptAt:Number.MAX_SAFE_INTEGER});
+      if(item.id)await storage.updateSyncQueueItem(item.id,{status:"conflict",lastError:"A newer remote version exists.",nextAttemptAt:Number.MAX_SAFE_INTEGER});
       return conflict;
     }
     async function uploadJobPhotos(sb,storage,workspaceId,projectId,remoteJob,record,user){
