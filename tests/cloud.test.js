@@ -126,8 +126,8 @@ test("remote pull archives local edits instead of overwriting them", async () =>
 
 test("remote attachment cleanup removes stale objects and metadata but keeps current photos", async () => {
   const attachments = [
-    { id: "keep", storage_path: "workspace/project/job/photo-current.jpg" },
-    { id: "stale", storage_path: "workspace/project/job/photo-old.jpg" }
+    { id: "keep", job_id: "job", storage_path: "workspace/project/job/photo-current.jpg" },
+    { id: "stale", job_id: "job", storage_path: "workspace/project/job/photo-old.jpg" }
   ];
   let removedPaths = [], deletedIds = [];
   const sb = {
