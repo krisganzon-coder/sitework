@@ -62,6 +62,7 @@
         const sb=await getClient(),result=await sb.auth.getUser();
         if(result.error&&result.error.name!=="AuthSessionMissingError")throw result.error;
         const user=result.data&&result.data.user;
+        if(user)await sb.rpc("accept_workspace_invitations").catch(()=>{});
         scheduleBackgroundSync();
         const storage=root.SiteworkStorage&&root.SiteworkStorage._ready()?root.SiteworkStorage:null;
         syncConsent=!!(user&&storage&&storage.getItem("sitework-cloud-sync-consent")==="true");
@@ -76,6 +77,7 @@
             const storage=root.SiteworkStorage&&root.SiteworkStorage._ready()?root.SiteworkStorage:null;
             syncConsent=!!(user&&storage&&storage.getItem("sitework-cloud-sync-consent")==="true");
             setAccount(user);
+            if(user){sb.rpc("accept_workspace_invitations").then(result=>{if(!result.error&&result.data>0){refreshWorkspaces().catch(()=>{});refreshTeam().catch(()=>{});status("Workspace invitation accepted. Sync now to access shared jobs.");}}).catch(()=>{});}
             if(user&&syncConsent){refreshWorkspaces().catch(()=>{});refreshTeam().catch(()=>{})}
             const checkbox=el("cloud-sync-consent");if(checkbox)checkbox.checked=syncConsent;
             status(user?(syncConsent?"Account session active. Cloud sync is enabled; select Sync now to continue.":"Signed in. Cloud sync remains off until you explicitly enable it."):"Signed out. Local jobs and photos remain available.");
@@ -552,10 +554,16 @@
     async function addTeamMember(email,role){
       const workspaceId=getStorage().getItem("sitework-cloud-workspace-id");
       if(!workspaceId)throw new Error("Select a workspace first.");
-      const sb=await getClient(),result=await sb.rpc("add_workspace_member_by_email",{p_workspace_id:workspaceId,p_email:String(email||"").trim(),p_role:role});
-      if(result.error)throw result.error;
-      await refreshTeam();status("Existing Sitework account added to the workspace. They can sign in and sync to access shared jobs.");
-      return result.data;
+      const address=String(email||"").trim().toLowerCase();
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address))throw new Error("Enter a valid email address.");
+      const sb=await getClient();
+      const invitation=await sb.rpc("create_workspace_invitation",{p_workspace_id:workspaceId,p_email:address,p_role:role});
+      if(invitation.error)throw invitation.error;
+      const sent=await sb.auth.signInWithOtp({email:address,options:{emailRedirectTo:root.location.origin+root.location.pathname}});
+      if(sent.error)throw sent.error;
+      await refreshTeam();
+      status("Invitation created and a Sitework sign-in link was requested for "+address+". They will join this workspace after signing in.");
+      return invitation.data;
     }
     async function syncNow(){
       if(syncInProgress)return{skipped:true};
