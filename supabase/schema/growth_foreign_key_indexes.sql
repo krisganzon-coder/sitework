@@ -1,0 +1,16 @@
+create index if not exists growth_agent_runs_created_by_idx on growth.agent_runs(created_by);
+create index if not exists growth_approval_requests_agent_run_idx on growth.approval_requests(agent_run_id);
+create index if not exists growth_approval_requests_requested_by_idx on growth.approval_requests(requested_by);
+create index if not exists growth_approval_requests_reviewed_by_idx on growth.approval_requests(reviewed_by);
+create index if not exists growth_campaigns_created_by_idx on growth.campaigns(created_by);
+create index if not exists growth_content_assets_campaign_idx on growth.content_assets(campaign_id);
+create index if not exists growth_content_assets_created_by_idx on growth.content_assets(created_by);
+create index if not exists growth_content_assets_approved_by_idx on growth.content_assets(approved_by);
+create index if not exists growth_customers_opportunity_idx on growth.customers(opportunity_id);
+create index if not exists growth_deployment_checklists_onboarding_idx on growth.deployment_checklists(onboarding_project_id);
+create index if not exists growth_deployment_checklists_verified_by_idx on growth.deployment_checklists(verified_by);
+create index if not exists growth_leads_owner_user_idx on growth.leads(owner_user_id);
+create index if not exists growth_onboarding_projects_customer_idx on growth.onboarding_projects(customer_id);
+create index if not exists growth_onboarding_projects_assigned_user_idx on growth.onboarding_projects(assigned_user_id);
+create index if not exists growth_opportunities_lead_idx on growth.opportunities(lead_id);
+create index if not exists growth_opportunities_owner_user_idx on growth.opportunities(owner_user_id);
