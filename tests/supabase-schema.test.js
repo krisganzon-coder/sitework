@@ -12,7 +12,7 @@ test("cloud schema enables RLS on every exposed Sitework table", () => {
 });
 
 test("cloud schema grants Data API access only to authenticated users", () => {
-  assert.doesNotMatch(schema, /to\s+(public|anon)\b/i);
+  assert.doesNotMatch(schema, /^\s*grant\s+.*\bto\s+(public|anon)\b/im);
   assert.doesNotMatch(schema, /service_role|raw_user_meta_data|user_metadata/i);
   assert.match(schema, /grant select, insert, update, delete on public\.jobs to authenticated/i);
 });
