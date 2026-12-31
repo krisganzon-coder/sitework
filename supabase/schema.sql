@@ -91,6 +91,31 @@ alter table public.projects enable row level security;
 alter table public.jobs enable row level security;
 alter table public.attachments enable row level security;
 
+-- Keep workspace membership checks outside the exposed API schema. This helper
+-- is SECURITY DEFINER so the workspace SELECT policy does not recursively
+-- invoke workspace_members RLS while the owner initializes their membership.
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_workspace_member(p_workspace_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $
+  select exists (
+    select 1
+    from public.workspace_members wm
+    where wm.workspace_id = p_workspace_id
+      and wm.user_id = (select auth.uid())
+  );
+$;
+
+revoke all on function private.is_workspace_member(uuid) from public;
+grant execute on function private.is_workspace_member(uuid) to authenticated;
+
 -- Profiles are private to their owner.
 create policy "Profiles are readable by their owner"
   on public.profiles for select to authenticated
@@ -108,10 +133,7 @@ create policy "Workspace members can read workspaces"
   on public.workspaces for select to authenticated
   using (
     owner_id = (select auth.uid())
-    or exists (
-      select 1 from public.workspace_members wm
-      where wm.workspace_id = id and wm.user_id = (select auth.uid())
-    )
+    or (select private.is_workspace_member(id))
   );
 create policy "Users can create their own workspaces"
   on public.workspaces for insert to authenticated
