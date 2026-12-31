@@ -81,6 +81,32 @@ test("migrates legacy jobs, photos and settings once", async () => {
   assert.equal((await storage.listJobs()).length, 1);
 });
 
+test("preserves malformed legacy jobs and does not mark migration complete", async () => {
+  const adapter = memoryAdapter();
+  const legacy = legacyStorage({ "fst-jobs": "{not valid json" });
+  const storage = createStorage(adapter, legacy);
+
+  await assert.rejects(storage.init(), /invalid JSON.*preserved/);
+  assert.equal(legacy.getItem("fst-jobs"), "{not valid json");
+  assert.equal(await adapter.get("meta", "legacy-migration-v1"), undefined);
+  assert.equal((await adapter.getAll("jobs")).length, 0);
+});
+
+test("preflights legacy settings before migrating or removing source data", async () => {
+  const adapter = memoryAdapter();
+  const legacy = legacyStorage({
+    "fst-jobs": JSON.stringify({ "Safe job": { F: {}, photos: [] } }),
+    "fst-brand": "{broken"
+  });
+  const storage = createStorage(adapter, legacy);
+
+  await assert.rejects(storage.init(), /branding is invalid.*preserved/);
+  assert.notEqual(legacy.getItem("fst-jobs"), null);
+  assert.equal(legacy.getItem("fst-brand"), "{broken");
+  assert.equal(await adapter.get("meta", "legacy-migration-v1"), undefined);
+  assert.equal((await adapter.getAll("jobs")).length, 0);
+});
+
 test("saves photos as blobs and removes old blobs when a job is replaced", async () => {
   const adapter = memoryAdapter();
   const storage = createStorage(adapter, null);
