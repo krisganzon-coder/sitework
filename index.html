@@ -223,10 +223,14 @@ section{padding:18px}h2{font-size:1.25rem}
 <h2>Jobs</h2>
 <div class='grid'><label>Job name<input id='jn' type='text' value=''></label><label>Saved jobs<select id='jl'></select></label></div>
 <div class='row'><button class='btn' id='jsave'>Save job</button><button class='btn' id='jload'>Load job</button><button class='btn' id='jdel'>Delete job</button></div>
-<div class='out'><div><span>Status</span><b id='jm'>Jobs are saved in this browser only.</b></div></div>
+<div class='out'><div><span>Status</span><b id='jm'>Jobs are saved on this device only.</b></div></div>
 <h2>Back up as text</h2>
 <div class='row'><button class='btn' id='jshow'>Show job text</button><button class='btn' id='jfrom'>Load from text</button></div>
 <label>Job text<textarea id='jt' rows='5'></textarea></label>
+<h2>Full backup and restore</h2>
+<p class='note'>Export all saved jobs, settings and photos into one portable backup. Keep a copy outside this device before clearing browser data.</p>
+<div class='row'><button class='btn' id='jbackup'>Create full backup</button><button class='btn' id='jrestore'>Restore full backup</button></div>
+<label>Backup text<textarea id='jbackupdata' rows='7' spellcheck='false'></textarea></label>
 <p class='note'>A job holds every input on every tab. Copy the job text somewhere safe to move it to another device.</p>
 <h2>Accuracy checks</h2>
 <p class='note'>Checked against published examples: the Vincenty distance and azimuth between Flinders Peak and Buninyong (54,972.271 m), UTM conversion in both directions (to 1 mm), the OSGB36 to WGS84 datum example (to 0.0001 arcsecond) and a textbook traverse closure (1:5,176). Datum presets are national averages, phone GPS is accurate to metres, and quantity tools are estimates. Always verify critical results.</p>
@@ -376,6 +380,7 @@ P2,112°14′30″,91°02′10″,98.226,1.8</textarea></label>
 </main>
 
 <script defer src="scripts/geo.js"></script>
+<script defer src="scripts/storage.js"></script>
 <script defer src="scripts/sitework-app.js"></script>
 
 </body>

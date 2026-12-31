@@ -57,3 +57,17 @@ The Vite build outputs the web app to `dist/`. PWA assets are copied into the pr
 ## Safety
 
 Surveying outputs are calculation aids. Verify critical results against control points, project records, and applicable standards.
+
+## Local data storage
+
+Sitework stores jobs, preferences, report branding and site-photo blobs locally in IndexedDB. The first launch after this update migrates existing `fst-jobs` and supported preferences from `localStorage`; the legacy entries are removed only after the migration succeeds.
+
+Use **Jobs → Full backup and restore** to export all jobs, settings and photos as a portable JSON backup. Keep a copy outside the browser/device. Restoring a backup replaces the current local Sitework data on that device.
+
+Storage remains device-local and works offline. This phase does not add accounts, cloud sync or payment dependencies.
+
+Run storage regression tests with:
+
+```sh
+npm test
+```

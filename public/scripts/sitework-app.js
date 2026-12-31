@@ -1,3 +1,5 @@
+(async function siteworkAppBootstrap(){
+await SiteworkStorage.init();
 
 const $=id=>document.getElementById(id),R=Math.PI/180,num=id=>parseFloat($(id).value);
 const {dms,norm}=window.SiteworkGeo;
@@ -145,15 +147,17 @@ $('bkadd').onclick=()=>{bk.push(['','','','','',0,0]);drawBk()};$('bkdel').oncli
 $('bkx').onclick=()=>{$('bkcsv').value=['ID,HCR_L,HCR_R,ZA_L,ZA_R,SD,HT,MeanDir,MeanZ,HD,dH'].concat([...$('bktab').tBodies[0].rows].map((tr,i)=>bk[i].concat([...tr.cells].slice(7).map(c=>c.textContent)).join(','))).join('\n')};
 $('bki').onclick=()=>{const L=$('bkcsv').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=7&&!/^id$/i.test(a[0]));if(L.length){bk=L.map(a=>a.slice(0,7));drawBk()}};
 const all=()=>{coord();ang();inverse();drawTrav();drawLev();ts();drawRes();curve();misc();slope();xf();vcurve();drawEw();drawBk();listJobs();qt();drawBoq();drawSch();drawLog();tools();drawPh();drawLt()};
-const skip=new Set(['jn','jl','jt','bkcsv']),jobs=()=>{try{return JSON.parse(localStorage.getItem('fst-jobs')||'{}')}catch(e){return{}}},msg=t=>$('jm').textContent=t;
+const skip=new Set(['jn','jl','jt','bkcsv','jbackupdata']),jobCache={},jobs=()=>jobCache,msg=t=>$('jm').textContent=t;
 const getState=()=>{const F={};document.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{if(!skip.has(e.id))F[e.id]=e.value});return{F,legs,setups,rr,bk,xs,boq,tasks,slog,punch,photos,lt}};
 const setState=s=>{for(const id in s.F){const e=$(id);if(e)e.value=s.F[id]}legs=s.legs||legs;setups=s.setups||setups;rr=s.rr||rr;bk=s.bk||bk;xs=s.xs||xs;boq=s.boq||boq;tasks=s.tasks||tasks;slog=s.slog||slog;punch=s.punch||punch;photos=s.photos||photos;lt=s.lt||lt;all()};
-function listJobs(){const n=Object.keys(jobs());$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
-$('jsave').onclick=()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{const j=jobs();j[n]=getState();localStorage.setItem('fst-jobs',JSON.stringify(j));listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving is not available here. Use the job text below.')}};
-$('jload').onclick=()=>{const n=$('jl').value,j=jobs()[n];if(j){setState(j);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')};
-$('jdel').onclick=()=>{const n=$('jl').value,j=jobs();if(n in j){delete j[n];try{localStorage.setItem('fst-jobs',JSON.stringify(j))}catch(e){}listJobs();msg('Deleted “'+n+'”.')}};
+async function listJobs(){const records=await SiteworkStorage.listJobs();Object.keys(jobCache).forEach(k=>delete jobCache[k]);records.forEach(r=>{jobCache[r.name]=true});const n=Object.keys(jobCache);$('jl').replaceChildren(...(n.length?n:['']).map(x=>{const o=document.createElement('option');o.textContent=x||'No saved jobs';o.value=x;return o}))}
+$('jsave').onclick=async()=>{const n=$('jn').value.trim();if(!n){msg('Enter a job name first.');return}try{await SiteworkStorage.saveJob(n,getState());await listJobs();$('jl').value=n;msg('Saved “'+n+'”.')}catch(e){msg('Saving failed. Export a backup and check available device storage.')}};
+$('jload').onclick=async()=>{const n=$('jl').value;try{const state=await SiteworkStorage.loadJob(n);if(state){setState(state);$('jn').value=n;msg('Loaded “'+n+'”.')}else msg('Choose a saved job.')}catch(e){msg('Could not load that job.')}};
+$('jdel').onclick=async()=>{const n=$('jl').value;if(n){try{await SiteworkStorage.deleteJob(n);await listJobs();msg('Deleted “'+n+'”.')}catch(e){msg('Could not delete that job.')}}};
 $('jshow').onclick=()=>{$('jt').value=JSON.stringify(getState())};
 $('jfrom').onclick=()=>{try{setState(JSON.parse($('jt').value));msg('Loaded from text.')}catch(e){msg('Could not read that job text.')}};
+$('jbackup').onclick=async()=>{try{$('jbackupdata').value=JSON.stringify(await SiteworkStorage.exportBackup());msg('Full backup created. Copy or save the backup text somewhere safe.')}catch(e){msg('Could not create the backup.')}};
+$('jrestore').onclick=async()=>{if(!confirm('Restoring this backup replaces all current Sitework jobs and settings on this device. Continue?'))return;try{const count=await SiteworkStorage.restoreBackup(JSON.parse($('jbackupdata').value));await listJobs();msg('Restored '+count+' jobs and settings from backup.');}catch(e){msg(e.message||'Could not restore this backup.')}};
 ['xs','xt','xla','xlo','xh','xdx','xdy','xdz','xrx','xry','xrz','xsc','gh','gN','gH','hE','hN','htE','htN','hth','hsc'].forEach(i=>$(i).addEventListener('input',xf));
 ['vg1','vg2','vL','vPI','vRL','vI'].forEach(i=>$(i).addEventListener('input',vcurve));
 $('hi').addEventListener('input',bkc);
@@ -166,9 +170,9 @@ async function verifyKey(k){try{const [p,s]=k.split('.');const key=await crypto.
 const gate=()=>{document.querySelectorAll('.lockmsg').forEach(e=>e.style.display=pro?'none':'block');if(pro)rbuild();else $('rpt').innerHTML=''};
 async function activate(k,quiet){k=k.replace(/\s+/g,'');if(!(window.crypto&&crypto.subtle)){if(!quiet)$('lm').textContent='Licence check is not available in this browser.';return}
 const d=k?await verifyKey(k):null;pro=!!d&&!d.expired;const pl=d&&d.plan==='team'?'Team':'Pro';$('lm').textContent=pro?pl+' active'+(d.name?' for '+d.name:'')+(d.seats?' (up to '+d.seats+' users)':'')+(d.exp?' until '+d.exp:' (no expiry)'):(d&&d.expired?'This licence expired on '+d.exp+'. Renew it on the Sitework website.':(quiet?'Free version':'That key is not valid.'));
-if(pro){try{localStorage.setItem('fst-lic',k)}catch(e){}}gate()}
+if(pro){try{SiteworkStorage.setItem('fst-lic',k)}catch(e){}}gate()}
 $('lact').onclick=()=>activate($('lk').value);
-$('ldeact').onclick=()=>{pro=false;try{localStorage.removeItem('fst-lic')}catch(e){}$('lk').value='';$('lm').textContent='Free version';gate()};
+$('ldeact').onclick=()=>{pro=false;try{SiteworkStorage.removeItem('fst-lic')}catch(e){}$('lk').value='';$('lm').textContent='Free version';gate()};
 const _js=$('jsave').onclick;$('jsave').onclick=()=>{if(!pro&&Object.keys(jobs()).length>=3&&!($('jn').value.trim() in jobs())){msg('The free version keeps 3 jobs. Pro is $69 a year for unlimited jobs. See the licence section below.');return}_js()};
 const getPts=()=>$('pts').value.split(/\r?\n/).map(l=>l.split(',').map(s=>s.trim())).filter(a=>a.length>=3&&isFinite(parseFloat(a[1]))&&isFinite(parseFloat(a[2])));
 const addPts=a=>{if(a.length)$('pts').value=($('pts').value.trim()?$('pts').value.trim()+'\n':'')+a.join('\n');pl()};
@@ -195,7 +199,7 @@ RS.forEach(([n,o,tb],i)=>{if(!$('rk'+i).checked||!$(o).textContent.trim())return
 $('rbuild').onclick=rbuild;
 if(location.protocol==='file:'||matchMedia('(display-mode: standalone)').matches)$('rprint').style.display='';$('rprint').onclick=()=>{try{window.print()}catch(e){}};
 const _jl=$('jload').onclick,_jf=$('jfrom').onclick;$('jload').onclick=()=>{_jl();pl()};$('jfrom').onclick=()=>{_jf();pl()};
-pl();try{const k=localStorage.getItem('fst-lic');if(k)activate(k,true)}catch(e){}
+pl();try{const k=SiteworkStorage.getItem('fst-lic');if(k)activate(k,true)}catch(e){}
 
 /* GPS and compass */
 let gw=null,gp=null,gtrk=[],gh=null,gavg=null,gres=null,gn=0,graf=0,gsig='';
@@ -337,7 +341,7 @@ $('expb').onclick=()=>{const f=$('expf').value,sep=f==='sp'?' ':f==='tab'?'\t':'
 function shrink(file,max,type,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL(type,q))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
 function drawPh(){const g=$('phgrid');g.innerHTML='';photos.forEach((p,i)=>{const d=document.createElement('div'),im=document.createElement('img'),c=document.createElement('div'),b=document.createElement('button');d.style.width='150px';im.src=p.d;im.style.cssText='width:150px;height:110px;object-fit:cover;border-radius:8px;display:block';c.className='note';c.textContent=p.c||('Photo '+(i+1));b.className='btn noprint';b.textContent='Remove';b.style.cssText='padding:4px 10px;font-size:12px;margin-top:4px';b.onclick=()=>{photos.splice(i,1);drawPh()};d.append(im,c,b);g.appendChild(d)});$('o-ph').innerHTML=line('Photos',photos.length+(pro?'':' (free limit 5)'))}
 $('phf').onchange=async e=>{for(const f of [...e.target.files]){if(!pro&&photos.length>=5){$('phm').textContent='The free version keeps 5 photos. Pro allows unlimited photos.';break}try{photos.push({d:await shrink(f,640,'image/jpeg',.6),c:$('phc').value.trim()});$('phm').textContent=''}catch(x){$('phm').textContent='Could not read that photo.'}}e.target.value='';drawPh()};
-const bget=()=>{try{return JSON.parse(localStorage.getItem('fst-brand')||'{}')}catch(e){return{}}},bset=o=>{try{localStorage.setItem('fst-brand',JSON.stringify(o))}catch(e){}};
+const bget=()=>{try{return JSON.parse(SiteworkStorage.getItem('fst-brand')||'{}')}catch(e){return{}}},bset=o=>{try{SiteworkStorage.setItem('fst-brand',JSON.stringify(o))}catch(e){}};
 (()=>{const b=bget();$('rco').value=b.co||'';$('rct').value=b.ct||''})();
 ['rco','rct'].forEach(i=>$(i).addEventListener('input',()=>{const b=bget();b.co=$('rco').value;b.ct=$('rct').value;bset(b)}));
 $('rlg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=bget();b.lg=await shrink(f,260,'image/png');bset(b);$('rm').textContent='Logo saved.'}catch(x){$('rm').textContent='Could not read that image.'}};
@@ -349,13 +353,13 @@ const ROLES={W:{n:'Site worker',t:['home','qt','lg','wt','gps','misc','job']},S:
 const ORD=[...$('tabs').children];ORD.forEach(b=>{const k=b.dataset.id.slice(2);if(FR[k])b.textContent=FR[k]});
 Object.keys(HELP).forEach(k=>{const s=$('t-'+k);if(s)s.insertAdjacentHTML('afterbegin',"<button class='btn back' data-go='home'>&larr; Home</button><div class='help'><b>What is this?</b> "+HELP[k]+'</div>')});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{show('t-'+b.dataset.go);window.scrollTo({top:0})});
-function applyRole(r){const Rr=ROLES[r]||ROLES.W,ok=k=>!Rr.t||Rr.t.includes(k);const kids=ORD.slice();if(Rr.t)kids.sort((a,b)=>{const ia=Rr.t.indexOf(a.dataset.id.slice(2)),ib=Rr.t.indexOf(b.dataset.id.slice(2));return(ia<0?99:ia)-(ib<0?99:ib)});kids.forEach(b=>{$('tabs').appendChild(b);b.style.display=ok(b.dataset.id.slice(2))?'':'none'});document.querySelectorAll('.tile').forEach(t=>t.style.display=ok(t.dataset.go)?'':'none');document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.r===r));$('hrole').textContent=r==='A'?'Showing every tool.':'Showing the tools for: '+Rr.n+'. Tap another job above, or Show all tools.';try{localStorage.setItem('fst-role',r)}catch(e){}}
+function applyRole(r){const Rr=ROLES[r]||ROLES.W,ok=k=>!Rr.t||Rr.t.includes(k);const kids=ORD.slice();if(Rr.t)kids.sort((a,b)=>{const ia=Rr.t.indexOf(a.dataset.id.slice(2)),ib=Rr.t.indexOf(b.dataset.id.slice(2));return(ia<0?99:ia)-(ib<0?99:ib)});kids.forEach(b=>{$('tabs').appendChild(b);b.style.display=ok(b.dataset.id.slice(2))?'':'none'});document.querySelectorAll('.tile').forEach(t=>t.style.display=ok(t.dataset.go)?'':'none');document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.r===r));$('hrole').textContent=r==='A'?'Showing every tool.':'Showing the tools for: '+Rr.n+'. Tap another job above, or Show all tools.';try{SiteworkStorage.setItem('fst-role',r)}catch(e){}}
 document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>applyRole(c.dataset.r));
 $('allt').onclick=()=>applyRole('A');
-let big=false;try{big=localStorage.getItem('fst-big')==='1'}catch(e){}
-const setBig=v=>{big=v;document.documentElement.style.setProperty('--fs',v?'22px':'18px');$('bigt').textContent=v?'Normal text':'Larger text';try{localStorage.setItem('fst-big',v?'1':'0')}catch(e){}};
+let big=false;try{big=SiteworkStorage.getItem('fst-big')==='1'}catch(e){}
+const setBig=v=>{big=v;document.documentElement.style.setProperty('--fs',v?'22px':'18px');$('bigt').textContent=v?'Normal text':'Larger text';try{SiteworkStorage.setItem('fst-big',v?'1':'0')}catch(e){}};
 $('bigt').onclick=()=>setBig(!big);setBig(big);
-let r0='W';try{r0=localStorage.getItem('fst-role')||'W'}catch(e){}applyRole(r0);
+let r0='W';try{r0=SiteworkStorage.getItem('fst-role')||'W'}catch(e){}applyRole(r0);
 
 /* Philippine and other coordinate systems */
 const CL=[6378206.4,1/294.978698213898],WG=[6378137,1/298.257223563];
@@ -368,7 +372,7 @@ const CRSL=[['wgs84','WGS84 latitude and longitude (GPS)','wgs84',null,'World'],
 ...ZN.map((n,i)=>['lz'+(i+1),'Luzon 1911 / Philippines zone '+n+' ('+CMS[i]+'°E)','luzon',{t:'ptm',z:i+1},'Philippines: Luzon 1911 (older surveys)']),
 ['local','Local or assumed grid (no conversion)','wgs84',{t:'local'},'Other']];
 const crsSel=$('crs');[...new Set(CRSL.map(c=>c[4]))].forEach(g=>{const og=document.createElement('optgroup');og.label=g;CRSL.filter(c=>c[4]===g).forEach(c=>{const o=document.createElement('option');o.value=c[0];o.textContent=c[1];og.appendChild(o)});crsSel.appendChild(og)});
-try{crsSel.value=localStorage.getItem('fst-crs')||'ptm'}catch(e){crsSel.value='ptm'}
+try{crsSel.value=SiteworkStorage.getItem('fst-crs')||'ptm'}catch(e){crsSel.value='ptm'}
 function cur(){const c=CRSL.find(x=>x[0]===crsSel.value)||CRSL[6];let dk=c[2];if(dk==='luzon'&&$('lzr').value==='M')dk='luzonm';return{id:c[0],name:c[1],dk,d:DT[dk],pr:c[3]}}
 function helm(X,p,inv){const s=1+p[6]*1e-6,as=Math.PI/648000,rx=p[3]*as,ry=p[4]*as,rz=p[5]*as,F=v=>[p[0]+s*v[0]-rz*v[1]+ry*v[2],p[1]+rz*v[0]+s*v[1]-rx*v[2],p[2]-ry*v[0]+rx*v[1]+s*v[2]];if(!inv)return F(X);let v=X.slice();for(let i=0;i<6;i++){const f=F(v);v=[v[0]-(f[0]-X[0]),v[1]-(f[1]-X[1]),v[2]-(f[2]-X[2])]}return v}
 const toWgs=(la,lo,h,d)=>{const g=xyz2geo(helm(geo2xyz(la,lo,h,d.e),d.p,false),WG);return[g.lat,g.lon,g.h]};
@@ -395,7 +399,7 @@ $('o-inv').innerHTML=rr;crsNote()}
 function crsNote(){const c=cur(),z=c.pr&&c.pr.t==='ptm'?(c.pr.z?'Zone '+ZN[c.pr.z-1]+', central meridian '+CMS[c.pr.z-1]+'°E.':'The zone is found from the longitude (zones are 2° wide, 117°E to 125°E).'):c.pr&&c.pr.t==='utm'?'UTM, scale factor 0.9996.':'';$('lzrl').style.display=c.id.startsWith('lz')?'':'none';$('crsn').textContent='Datum: '+c.d.n+' ('+(c.d.e===CL?'Clarke 1866':'WGS84')+' ellipsoid). '+z+' Results, GPS and points follow this system.'+(c.dk!=='wgs84'?' Positions in this datum are about 200 m from WGS84, so the app applies the official datum shift. Latitude and longitude on the Inverse tab are read in this datum.':'')}
 const vinc0=vinc,vincE=new Function('A','F','R','norm','return '+vinc0.toString());
 vinc=(p1,l1,p2,l2)=>{const e=cur().d.e;return vincE(e[0],e[1],R,norm)(p1,l1,p2,l2)};
-crsSel.addEventListener('change',()=>{try{localStorage.setItem('fst-crs',crsSel.value)}catch(e){}coord();inverse();if(gp){gp.u=toUTM(gp.coords.latitude,gp.coords.longitude);gtrk=[[gp.u.x,gp.u.y]]}gdraw()});
+crsSel.addEventListener('change',()=>{try{SiteworkStorage.setItem('fst-crs',crsSel.value)}catch(e){}coord();inverse();if(gp){gp.u=toUTM(gp.coords.latitude,gp.coords.longitude);gtrk=[[gp.u.x,gp.u.y]]}gdraw()});
 $('lzr').addEventListener('change',()=>{coord();inverse();if(gp){gp.u=toUTM(gp.coords.latitude,gp.coords.longitude);gtrk=[[gp.u.x,gp.u.y]]}gdraw()});
 const qbr=(az,sec)=>{az=norm(az);const q4=Math.round(az*3600);if(q4%324000===0)return['due North','due East','due South','due West'][(q4/324000)%4];let a,b,c;if(az<90){a='N';c='E';b=az}else if(az<180){a='S';c='E';b=180-az}else if(az<270){a='S';c='W';b=az-180}else{a='N';c='W';b=360-az}let d=Math.floor(b),m=Math.floor((b-d)*60),s=Math.round(((b-d)*60-m)*60);if(!sec){m=Math.round((b-d)*60);s=0}if(s===60){s=0;m++}if(m===60){m=0;d++}return a+'. '+d+'°'+String(m).padStart(2,'0')+'′'+(sec?String(s).padStart(2,'0')+'″':'')+' '+c+'.'};
 function qbc(e){let az=num('qaz');if(e&&e.target.id==='qbt'){const m=$('qbt').value.toUpperCase().match(/^\s*([NS])\.?\s*([\d.\s°'′″"-]+?)\s*([EW])\.?\s*$/);if(m){const t=pas(m[2]);az=m[1]==='N'?(m[3]==='E'?t:360-t):(m[3]==='E'?180-t:180+t);$('qaz').value=+az.toFixed(6)}}else if(isFinite(az))$('qbt').value=qbr(az);
@@ -440,3 +444,5 @@ $('g-cp').insertAdjacentHTML('beforeend',"<label>Land use<select id='cpt'><optio
 ["lRL","lEnd","lK","lC"].forEach(i=>$(i).addEventListener("input",lev));
 all();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ 
+})();
