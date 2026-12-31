@@ -13,6 +13,7 @@ This directory defines the global AI-led marketing, sales, onboarding, deploymen
 ## Current implementation
 
 - Agent registry: `agents.json`
+- Verified HubSpot CRM mapping and integration gates: `integrations/hubspot-mapping.md`
 - Workflow and event contracts: `workflows.md`
 - Hosted database schema: Supabase migrations `sitework_ai_growth_organization`, `sitework_growth_service_views`, and `sitework_growth_foreign_key_indexes`, and `sitework_growth_audit_view_read_insert_only`
 - Backend function scaffolds: `../supabase/functions/growth-orchestrator/index.ts` and `../supabase/functions/growth-approval-review/index.ts` (not deployed; secrets are not configured)
