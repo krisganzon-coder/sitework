@@ -147,6 +147,18 @@
       return jobs.find(job => job.localId === localId) || null;
     }
 
+    async function applyRemoteDeletion(localId) {
+      const record = await getJobByLocalId(localId);
+      if (!record) return false;
+      await adapter.delete("jobs", record.name);
+      for (const ref of record.photoIds || []) {
+        const id = typeof ref === "string" ? ref : ref.id;
+        await adapter.delete("photos", id);
+      }
+      await adapter.delete("syncQueue", "job:" + localId);
+      return true;
+    }
+
     async function applyRemoteJob(remote, attachments) {
       if (!remote || !remote.local_id || !remote.name) throw new Error("A remote job requires a stable local ID and name.");
       const previous = await getJobByLocalId(remote.local_id);
@@ -518,6 +530,7 @@
       getJobRecord: getJobRecord,
       getJobByLocalId: getJobByLocalId,
       applyRemoteJob: applyRemoteJob,
+      applyRemoteDeletion: applyRemoteDeletion,
       queueAllJobsForSync: queueAllJobsForSync,
       markJobSynced: markJobSynced,
       recordRemoteJob: recordRemoteJob,
