@@ -315,9 +315,9 @@
     }
     async function saveSettingConflict(storage,key,localValue,remote,workspaceId){
       const conflicts=await storage.listSyncConflicts();
-      const duplicate=conflicts.find(item=>item.status!=="resolved"&&item.entity==="setting"&&item.localId==="setting:"+key&&item.remote&&item.remote.version===remote.version);
+      const duplicate=conflicts.find(item=>item.status!=="resolved"&&item.entity==="setting"&&item.localId==="setting:"+workspaceId+":"+key&&item.remote&&item.remote.workspaceId===workspaceId&&item.remote.version===remote.version);
       if(duplicate)return duplicate;
-      return storage.saveSyncConflict({id:makeId(),entity:"setting",localId:"setting:"+key,local:{key:key,value:localValue},remote:{id:remote.id,version:remote.version,value:remote.value,setting_key:key,workspaceId:workspaceId}});
+      return storage.saveSyncConflict({id:makeId(),entity:"setting",localId:"setting:"+workspaceId+":"+key,local:{key:key,value:localValue},remote:{id:remote.id,version:remote.version,value:remote.value,setting_key:key,workspaceId:workspaceId}});
     }
     async function syncWorkspaceSettings(sb,storage,workspaceId,user,role){
       const listed=await sb.from("workspace_settings").select("*").eq("workspace_id",workspaceId);
