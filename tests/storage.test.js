@@ -447,3 +447,17 @@ test("remote refresh updates the matching local job and removes replaced photo b
   assert.equal(await storage.getPhotoBlob(oldPhotoId), null);
   assert.equal((await storage.listSyncQueue()).length, 0);
 });
+
+test("remote deletion removes only the matching clean local job and its blobs", async () => {
+  const adapter = memoryAdapter();
+  const storage = createStorage(adapter, null);
+  await storage.init();
+  await storage.saveJob("Deleted remotely", { F: {}, photos: [{ d: PHOTO, c: "Image" }] });
+  const record = await storage.getJobRecord("Deleted remotely");
+  const queue = (await storage.listSyncQueue())[0];
+  await storage.acknowledgeSyncQueueItem(queue.id, queue.localVersion);
+  assert.equal(await storage.applyRemoteDeletion(record.localId), true);
+  assert.equal(await storage.loadJob("Deleted remotely"), null);
+  assert.equal(await storage.getPhotoBlob(record.photoIds[0].id), null);
+  assert.equal((await storage.listSyncQueue()).length, 0);
+});
